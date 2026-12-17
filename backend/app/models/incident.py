@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, String, Text
+from sqlalchemy import Boolean, DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -74,6 +74,17 @@ class Incident(Base):
         DateTime(timezone=True),
         nullable=False,
         default=utc_now,
+    )
+    is_demo: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        index=True,
+    )
+    demo_scenario_key: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
+        index=True,
     )
 
     investigations: Mapped[list["Investigation"]] = relationship(

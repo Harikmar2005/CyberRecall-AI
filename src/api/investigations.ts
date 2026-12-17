@@ -1,5 +1,9 @@
 import {apiRequest} from './client';
 import type {
+  AccuracyEvaluationResponse,
+  DemoIncidentCreateResponse,
+  DemoResetResponse,
+  DemoStateResponse,
   EvaluationRunResponse,
   HistoricalComparisonItem,
   InvestigationMetrics,
@@ -7,6 +11,7 @@ import type {
   InvestigationValidationPayload,
   LogIngestPayload,
   LogIngestResponse,
+  MemoryEffectivenessComparisonResponse,
   MemoryHealthResponse,
   ReflectIncidentsResponse,
   RemediationOutcomePayload,
@@ -119,6 +124,40 @@ export function fetchInvestigationMetrics(): Promise<InvestigationMetrics> {
 
 export function runBaselineVsMemoryEvaluation(): Promise<EvaluationRunResponse> {
   return apiRequest<EvaluationRunResponse>('/api/metrics/evaluations/run', {
+    method: 'POST',
+  });
+}
+
+export function runIncidentMemoryEffectiveness(
+  incidentId: string,
+): Promise<MemoryEffectivenessComparisonResponse> {
+  return apiRequest<MemoryEffectivenessComparisonResponse>(
+    `/api/metrics/memory-effectiveness/${encodeURIComponent(incidentId)}`,
+    {method: 'POST'},
+  );
+}
+
+export function fetchAccuracyEvaluation(): Promise<AccuracyEvaluationResponse> {
+  return apiRequest<AccuracyEvaluationResponse>(
+    '/api/metrics/accuracy-evaluation',
+  );
+}
+
+export function fetchDemoState(): Promise<DemoStateResponse> {
+  return apiRequest<DemoStateResponse>('/api/demo/state');
+}
+
+export function createDemoIncident(
+  scenarioKey: 'incident_a' | 'incident_b',
+): Promise<DemoIncidentCreateResponse> {
+  return apiRequest<DemoIncidentCreateResponse>(
+    `/api/demo/incidents/${scenarioKey}`,
+    {method: 'POST'},
+  );
+}
+
+export function resetDemoScenario(): Promise<DemoResetResponse> {
+  return apiRequest<DemoResetResponse>('/api/demo/reset', {
     method: 'POST',
   });
 }

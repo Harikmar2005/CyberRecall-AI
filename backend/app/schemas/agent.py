@@ -47,6 +47,31 @@ class TimelineEventItem(BaseModel):
     outcome: str
 
 
+MemoryRelevanceClass = Literal["relevant", "partially_relevant", "irrelevant"]
+
+
+class MemoryQualityFeedbackItem(BaseModel):
+    """Analyst feedback on the usefulness of a recalled Hindsight memory."""
+
+    memory_id: str
+    document_id: str | None = None
+    classification: MemoryRelevanceClass
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class EvidenceValidationSummary(BaseModel):
+    """Server-side validation of evidence references and indicator traceability."""
+
+    validated: bool = True
+    total_confirmed_checked: int = 0
+    valid_findings_count: int = 0
+    flagged_or_demoted_count: int = 0
+    rejected_evidence_refs: list[str] = Field(default_factory=list)
+    fabricated_indicators_detected: list[str] = Field(default_factory=list)
+    traceable_evidence_coverage: float = Field(default=1.0, ge=0.0, le=1.0)
+    notes: list[str] = Field(default_factory=list)
+
+
 class HistoricalComparisonItem(BaseModel):
     """Comparison between a recalled Hindsight historical memory and the current incident."""
 
@@ -56,10 +81,15 @@ class HistoricalComparisonItem(BaseModel):
     historical_root_cause: str | None = None
     historical_remediation: str | None = None
     historical_outcome: str | None = None
+    retrieval_reason: str | None = None
     relevance_explanation: str
     shared_indicators: list[str] = Field(default_factory=list)
     unique_differences: list[str] = Field(default_factory=list)
+    applicability_assessment: str | None = None
+    verification_needed: list[str] = Field(default_factory=list)
     similarity_score: float | None = None
+    analyst_classification: MemoryRelevanceClass | None = None
+    analyst_feedback_notes: str | None = None
 
 
 class InvestigationRecommendation(BaseModel):
@@ -103,6 +133,8 @@ class StructuredInvestigationReport(BaseModel):
     used_historical_memory: bool
     memory_status: Literal["used", "none_found", "unavailable", "disabled"]
     memory_warning: str | None = None
+    evidence_validation: EvidenceValidationSummary | None = None
+    prompt_injection_attempts_count: int = 0
     llm_provider: str
     llm_model: str
     generated_at: datetime
@@ -150,6 +182,9 @@ class InvestigationWorkflowResponse(BaseModel):
     historical_recommendations_useful: bool | None = None
     recommendations_accepted_count: int | None = None
     disruptive_actions_approved: bool = False
+    memory_feedback: list[MemoryQualityFeedbackItem] = Field(default_factory=list)
+    evidence_validation: EvidenceValidationSummary | None = None
+    prompt_injection_attempts_count: int = 0
 
     hindsight_bank_id: str | None = None
     hindsight_document_id: str | None = None
@@ -182,6 +217,7 @@ class InvestigationValidationRequest(BaseModel):
     useful_historical_matches: int | None = Field(default=None, ge=0)
     recommendations_accepted_count: int | None = Field(default=None, ge=0)
     disruptive_actions_approved: bool = Field(default=False)
+    memory_feedback: list[MemoryQualityFeedbackItem] = Field(default_factory=list)
     retain_in_memory: bool = Field(default=True)
     overwrite_memory: bool = Field(default=False)
 
@@ -255,3 +291,116 @@ class EvaluationRunResponse(BaseModel):
     cases: list[EvaluationCaseResult]
     limitations: list[str]
     executed_at: datetime
+
+
+class MemoryEffectivenessModeResult(BaseModel):
+    """Measured output for either baseline (no memory) or memory-assisted mode."""
+
+    mode: Literal["baseline_no_memory", "memory_assisted"]
+    investigation_id: str
+    duration_ms: int
+    memories_retrieved: int
+    relevant_memories: int
+    steps_recommended: int
+    steps_reused_from_history: int
+    recommendations_accepted: int | None = None
+    analyst_validated: bool = False
+    remediation_outcome: str | None = None
+    evidence_coverage: float = Field(ge=0.0, le=1.0)
+    memory_status: str
+    memory_warning: str | None = None
+    recommendations: list[InvestigationRecommendation] = Field(default_factory=list)
+
+
+class MemoryEffectivenessComparisonResponse(BaseModel):
+    """Side-by-side baseline vs memory-assisted experiment for the same incident data."""
+
+    incident_id: str
+    incident_title: str
+    baseline: MemoryEffectivenessModeResult
+    memory_assisted: MemoryEffectivenessModeResult
+    duration_difference_ms: int
+    steps_reused_difference: int
+    memories_retrieved_difference: int
+    evidence_coverage_difference: float
+    hindsight_status_note: str | None = None
+    methodology_notes: list[str]
+    executed_at: datetime
+
+
+class ConfusionMatrixCounts(BaseModel):
+    tp: int
+    fp: int
+    tn: int
+    fn: int
+
+
+class AccuracyEvaluationCaseResult(BaseModel):
+    case_id: str
+    label: str
+    expected_malicious: bool
+    predicted_malicious: bool
+    expected_severity_band: str
+    actual_max_severity: str
+    false_positive: bool
+    false_negative: bool
+    detections_triggered: list[str]
+    confidence_probability: float
+    explanation: str
+
+
+class AccuracyEvaluationResponse(BaseModel):
+    """Measured detection precision/recall, false-positive rate, and Brier score."""
+
+    dataset_name: str
+    total_cases: int
+    accuracy: float
+    precision: float
+    recall: float
+    f1_score: float
+    false_positive_count: int
+    false_negative_count: int
+    brier_score: float
+    confusion_matrix: ConfusionMatrixCounts
+    cases: list[AccuracyEvaluationCaseResult]
+    limitations: list[str]
+    evaluated_at: datetime
+
+
+class DemoScenarioSpec(BaseModel):
+    """Definition of a repeatable demo incident without exposing internal DB state."""
+
+    key: Literal["incident_a", "incident_b"]
+    title: str
+    severity: str
+    source: str
+    target_host: str
+    attacker_ip: str
+    target_port: int
+    target_username: str
+    log_format: str
+    sample_logs: str
+    suggested_root_cause: str
+    suggested_remediation: str
+
+
+class DemoStateResponse(BaseModel):
+    """Current hackathon demo incident IDs and scenarios."""
+
+    specs: list[DemoScenarioSpec]
+    incident_a_id: str | None = None
+    incident_a_investigation_id: str | None = None
+    incident_a_validated: bool = False
+    incident_a_retained_doc_id: str | None = None
+    incident_b_id: str | None = None
+    incident_b_investigation_id: str | None = None
+    incident_b_used_memory: bool = False
+
+
+class DemoResetResponse(BaseModel):
+    """Result of safely resetting only hackathon demo records."""
+
+    deleted_demo_incidents: int
+    preserved_operational_incidents: int
+    hindsight_bank_untouched: bool = True
+    note: str

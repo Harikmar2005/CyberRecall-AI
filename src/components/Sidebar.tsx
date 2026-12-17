@@ -1,9 +1,10 @@
-import {Activity, BarChart3, FileSearch, ShieldAlert, X} from 'lucide-react';
+import {Activity, BarChart3, FileSearch, PlayCircle, ShieldAlert, X} from 'lucide-react';
 import type {HealthResponse} from '../types/incident';
 
 export type WorkspaceTab =
   | 'incidents'
   | 'investigations'
+  | 'demo'
   | 'performance'
   | 'architecture';
 
@@ -22,6 +23,7 @@ const NAV_ITEMS: Array<{
 }> = [
   {id: 'incidents', label: 'Incidents', icon: ShieldAlert},
   {id: 'investigations', label: 'Investigations', icon: FileSearch},
+  {id: 'demo', label: 'Hackathon Demo', icon: PlayCircle},
   {id: 'performance', label: 'Performance', icon: BarChart3},
   {id: 'architecture', label: 'System Health', icon: Activity},
 ];

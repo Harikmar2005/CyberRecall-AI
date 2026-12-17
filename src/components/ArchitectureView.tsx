@@ -29,6 +29,11 @@ const API_ENDPOINTS = [
   {method: 'POST', path: '/api/memory/reflect', purpose: 'Synthesize historical SOC trends from Hindsight'},
   {method: 'GET', path: '/api/metrics/investigations', purpose: 'Aggregate real investigation duration and reuse metrics'},
   {method: 'POST', path: '/api/metrics/evaluations/run', purpose: 'Execute repeatable baseline vs memory evaluation benchmark'},
+  {method: 'POST', path: '/api/metrics/memory-effectiveness/{incident_id}', purpose: 'Side-by-side baseline vs memory-assisted comparison on one incident'},
+  {method: 'GET', path: '/api/metrics/accuracy-evaluation', purpose: 'Run 8-case false-positive, precision/recall, and Brier calibration suite'},
+  {method: 'GET', path: '/api/demo/state', purpose: 'Read repeatable two-incident SSH hackathon demo state'},
+  {method: 'POST', path: '/api/demo/incidents/{scenario_key}', purpose: 'Create isolated Incident A or B and ingest SSH logs'},
+  {method: 'POST', path: '/api/demo/reset', purpose: 'Safely delete demo incidents while preserving operational data & Hindsight'},
 ];
 
 export function ArchitectureView({

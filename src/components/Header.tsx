@@ -10,6 +10,7 @@ interface HeaderProps {
 const BREADCRUMB_TITLES: Record<WorkspaceTab, string> = {
   incidents: 'Incidents',
   investigations: 'Investigations',
+  demo: 'Hackathon Demo',
   performance: 'Performance',
   architecture: 'System Health',
 };

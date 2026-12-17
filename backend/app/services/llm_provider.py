@@ -32,12 +32,15 @@ class LLMFindingPayload(BaseModel):
 
 class LLMHistoricalComparisonPayload(BaseModel):
     memory_id: str
+    retrieval_reason: str | None = None
     relevance_explanation: str
     shared_indicators: list[str] = Field(default_factory=list)
     unique_differences: list[str] = Field(default_factory=list)
     historical_root_cause: str | None = None
     historical_remediation: str | None = None
     historical_outcome: str | None = None
+    applicability_assessment: str | None = None
+    verification_needed: list[str] = Field(default_factory=list)
 
 
 class LLMRecommendationPayload(BaseModel):

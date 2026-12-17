@@ -8,6 +8,7 @@ import {
 } from './api/incidents';
 import {ArchitectureView} from './components/ArchitectureView';
 import {CreateIncidentModal} from './components/CreateIncidentModal';
+import {HackathonDemoView} from './components/HackathonDemoView';
 import {Header} from './components/Header';
 import {IncidentDetailModal} from './components/IncidentDetailModal';
 import {IncidentList} from './components/IncidentList';
@@ -226,6 +227,15 @@ export default function App() {
               onIncidentUpdated={() => {
                 void loadIncidents();
               }}
+            />
+          ) : activeTab === 'demo' ? (
+            <HackathonDemoView
+              health={health}
+              onDataChanged={() => {
+                void loadIncidents();
+                void loadHealth();
+              }}
+              onOpenInvestigation={handleOpenInvestigationWorkspace}
             />
           ) : activeTab === 'performance' ? (
             <PerformanceView />

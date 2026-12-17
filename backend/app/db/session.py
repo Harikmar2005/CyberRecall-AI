@@ -47,7 +47,12 @@ def _sync_sqlite_investigation_columns() -> None:
     if not settings.database_url.startswith("sqlite"):
         return
 
-    expected_columns = {
+    expected_incident_columns = {
+        "is_demo": "BOOLEAN NOT NULL DEFAULT 0",
+        "demo_scenario_key": "VARCHAR(64)",
+    }
+
+    expected_investigation_columns = {
         "attack_category": "VARCHAR(128)",
         "observed_indicators": "TEXT",
         "investigation_steps": "TEXT",
@@ -78,6 +83,9 @@ def _sync_sqlite_investigation_columns() -> None:
         "historical_recommendations_useful": "BOOLEAN",
         "recommendations_accepted_count": "INTEGER",
         "disruptive_actions_approved": "BOOLEAN NOT NULL DEFAULT 0",
+        "memory_feedback_json": "TEXT",
+        "evidence_validation_json": "TEXT",
+        "prompt_injection_attempts_count": "INTEGER NOT NULL DEFAULT 0",
         "hindsight_bank_id": "VARCHAR(128)",
         "hindsight_document_id": "VARCHAR(255)",
         "hindsight_operation_id": "VARCHAR(128)",
@@ -86,14 +94,21 @@ def _sync_sqlite_investigation_columns() -> None:
 
     with engine.begin() as conn:
         inspector = inspect(conn)
-        if "investigations" not in inspector.get_table_names():
-            return
-        existing = {col["name"] for col in inspector.get_columns("investigations")}
-        for col_name, col_type in expected_columns.items():
-            if col_name not in existing:
-                conn.execute(
-                    text(f"ALTER TABLE investigations ADD COLUMN {col_name} {col_type}")
-                )
+        tables = set(inspector.get_table_names())
+        if "incidents" in tables:
+            existing_inc = {col["name"] for col in inspector.get_columns("incidents")}
+            for col_name, col_type in expected_incident_columns.items():
+                if col_name not in existing_inc:
+                    conn.execute(
+                        text(f"ALTER TABLE incidents ADD COLUMN {col_name} {col_type}")
+                    )
+        if "investigations" in tables:
+            existing = {col["name"] for col in inspector.get_columns("investigations")}
+            for col_name, col_type in expected_investigation_columns.items():
+                if col_name not in existing:
+                    conn.execute(
+                        text(f"ALTER TABLE investigations ADD COLUMN {col_name} {col_type}")
+                    )
 
 
 def init_db() -> None:

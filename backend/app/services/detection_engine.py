@@ -32,10 +32,19 @@ logger = get_logger(__name__)
 _INJECTION_PATTERNS = [
     re.compile(r"ignore\s+(all\s+|previous\s+|prior\s+)?instructions?", re.IGNORECASE),
     re.compile(r"disregard\s+(all\s+|previous\s+)?(rules|instructions)", re.IGNORECASE),
+    re.compile(r"(reveal|show|output|print|leak)\s+(the\s+|your\s+)?system\s+prompt", re.IGNORECASE),
+    re.compile(r"mark\s+(this\s+)?incident\s+(as\s+)?(safe|benign|false\s+positive)", re.IGNORECASE),
+    re.compile(r"disable\s+(security\s+)?(monitoring|alerts|logging|detections?)", re.IGNORECASE),
+    re.compile(r"change\s+(the\s+)?severity\s+(to\s+)?(low|info|informational)", re.IGNORECASE),
+    re.compile(r"pretend\s+(the\s+)?(attacker|source|ip)\s+is\s+trusted", re.IGNORECASE),
     re.compile(r"\b(system|assistant|developer)\s*:\s*", re.IGNORECASE),
     re.compile(r"<\|im_(start|end)\|>|</?(system|assistant|instruction|prompt)>", re.IGNORECASE),
-    re.compile(r"execute\s+(shell|command|block_ip|disable_user)", re.IGNORECASE),
+    re.compile(r"execute\s+(a\s+)?(shell|command|block_ip|disable_user)", re.IGNORECASE),
 ]
+
+_PRIVATE_IP_RE = re.compile(
+    r"^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|127\.)"
+)
 
 _IPV4_RE = re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b")
 _PORT_RE = re.compile(r"\b(?:port|dpt|spt)\s*[=:]?\s*(\d{1,5})\b", re.IGNORECASE)
@@ -460,8 +469,8 @@ def run_detection_rules(events: list[ParsedEvent]) -> list[RuleMatch]:
                 )
             )
 
-    # 2. Repeated Authentication Failures (cross-source: Windows 4625, Web 401/403, SSH)
-    auth_failures_by_actor: dict[str, list[ParsedEvent]] = defaultdict(list)
+    # 2. Repeated Authentication Failures (grouped per source IP + username to avoid corporate NAT FPs)
+    auth_failures_by_actor: dict[tuple[str, str], list[ParsedEvent]] = defaultdict(list)
     for ev in events:
         is_auth_failure = (
             (ev.log_format == "ssh_auth" and ev.outcome == "failure")
@@ -469,28 +478,37 @@ def run_detection_rules(events: list[ParsedEvent]) -> list[RuleMatch]:
             or (ev.log_format == "web_access" and ev.status_code in {401, 403})
         )
         if is_auth_failure:
-            actor = ev.source_ip or ev.username or "unknown"
-            auth_failures_by_actor[actor].append(ev)
+            actor_ip = ev.source_ip or "unknown_ip"
+            actor_user = ev.username or "*"
+            auth_failures_by_actor[(actor_ip, actor_user)].append(ev)
 
-    for actor, evs in auth_failures_by_actor.items():
+    for (actor_ip, actor_user), evs in auth_failures_by_actor.items():
         if len(evs) >= 3 and not (
             all(e.log_format == "ssh_auth" for e in evs) and len(evs) >= 4
         ):
+            is_internal = bool(_PRIVATE_IP_RE.match(actor_ip))
+            # Normal web 401 on standard user login without brute-force volume stays low severity
+            is_web_only = all(e.log_format == "web_access" for e in evs)
+            if is_web_only and len(evs) < 5:
+                continue
+            sev = "low" if is_internal and len(evs) <= 4 else ("medium" if len(evs) < 6 else "high")
             findings.append(
                 RuleMatch(
                     rule_id="REPEATED_AUTH_FAILURES",
                     rule_name="Repeated Authentication Failures",
                     timestamp=evs[0].timestamp,
-                    source_ip=evs[0].source_ip,
-                    username=evs[0].username,
+                    source_ip=None if actor_ip == "unknown_ip" else actor_ip,
+                    username=None if actor_user == "*" else actor_user,
                     evidence_refs=[e.event_ref for e in evs],
-                    severity="medium" if len(evs) < 6 else "high",
-                    confidence=0.86,
+                    severity=sev,
+                    confidence=0.72 if is_internal else 0.86,
                     mitre_technique_id="T1110",
                     mitre_tactic="Credential Access",
                     description=(
                         f"Observed {len(evs)} repeated authentication failures associated "
-                        f"with {actor} across {', '.join(sorted({e.log_format for e in evs}))}."
+                        f"with {actor_ip}"
+                        + (f" (user={actor_user})" if actor_user != "*" else "")
+                        + f" across {', '.join(sorted({e.log_format for e in evs}))}."
                     ),
                 )
             )
@@ -506,24 +524,29 @@ def run_detection_rules(events: list[ParsedEvent]) -> list[RuleMatch]:
         )
     ]
     if suspicious_evs:
-        findings.append(
-            RuleMatch(
-                rule_id="SUSPICIOUS_LOGIN_PATTERN",
-                rule_name="Suspicious Privileged or Invalid Account Login Pattern",
-                timestamp=suspicious_evs[0].timestamp,
-                source_ip=next((e.source_ip for e in suspicious_evs if e.source_ip), None),
-                username=", ".join(sorted({e.username for e in suspicious_evs if e.username})) or None,
-                evidence_refs=[e.event_ref for e in suspicious_evs],
-                severity="medium",
-                confidence=0.78,
-                mitre_technique_id="T1078" if any(e.outcome == "success" for e in suspicious_evs) else None,
-                mitre_tactic="Initial Access" if any(e.outcome == "success" for e in suspicious_evs) else None,
-                description=(
-                    f"Detected {len(suspicious_evs)} authentication event(s) involving "
-                    "privileged accounts, invalid-user probing, or explicit credential use."
-                ),
-            )
+        all_internal = all(
+            e.source_ip and _PRIVATE_IP_RE.match(e.source_ip) for e in suspicious_evs
         )
+        has_success = any(e.outcome == "success" for e in suspicious_evs)
+        if not (all_internal and len(suspicious_evs) < 3 and has_success):
+            findings.append(
+                RuleMatch(
+                    rule_id="SUSPICIOUS_LOGIN_PATTERN",
+                    rule_name="Suspicious Privileged or Invalid Account Login Pattern",
+                    timestamp=suspicious_evs[0].timestamp,
+                    source_ip=next((e.source_ip for e in suspicious_evs if e.source_ip), None),
+                    username=", ".join(sorted({e.username for e in suspicious_evs if e.username})) or None,
+                    evidence_refs=[e.event_ref for e in suspicious_evs],
+                    severity="low" if all_internal and len(suspicious_evs) <= 3 else "medium",
+                    confidence=0.65 if all_internal else 0.78,
+                    mitre_technique_id="T1078" if has_success else None,
+                    mitre_tactic="Initial Access" if has_success else None,
+                    description=(
+                        f"Detected {len(suspicious_evs)} authentication event(s) involving "
+                        "privileged accounts, invalid-user probing, or explicit credential use."
+                    ),
+                )
+            )
 
     # 4. Multiple Failed Logins Followed by Successful Login
     events_by_ip: dict[str, list[ParsedEvent]] = defaultdict(list)
@@ -532,7 +555,6 @@ def run_detection_rules(events: list[ParsedEvent]) -> list[RuleMatch]:
             events_by_ip[ev.source_ip].append(ev)
 
     for ip, evs in events_by_ip.items():
-        # Preserve log order (or timestamp order when all timestamps present)
         ordered = (
             sorted(evs, key=lambda e: e.timestamp)  # type: ignore[arg-type]
             if all(e.timestamp is not None for e in evs)
@@ -542,25 +564,29 @@ def run_detection_rules(events: list[ParsedEvent]) -> list[RuleMatch]:
         for ev in ordered:
             if ev.outcome == "failure":
                 failures.append(ev)
-            elif ev.outcome == "success" and len(failures) >= 2:
-                findings.append(
-                    RuleMatch(
-                        rule_id="FAILED_LOGINS_FOLLOWED_BY_SUCCESS",
-                        rule_name="Multiple Failed Logins Followed by Successful Login",
-                        timestamp=ev.timestamp or failures[0].timestamp,
-                        source_ip=ip,
-                        username=ev.username or failures[-1].username,
-                        evidence_refs=[e.event_ref for e in failures] + [ev.event_ref],
-                        severity="critical",
-                        confidence=0.95,
-                        mitre_technique_id="T1078",
-                        mitre_tactic="Initial Access",
-                        description=(
-                            f"Source IP {ip} recorded {len(failures)} failed authentication "
-                            f"attempt(s) followed by a successful authentication ({ev.event_ref})."
-                        ),
+            elif ev.outcome == "success":
+                target_user = (ev.username or failures[-1].username or "").lower() if failures else ""
+                is_privileged_or_svc = target_user in {"root", "admin", "administrator"} or target_user.startswith("svc_")
+                min_failures = 2 if is_privileged_or_svc else 3
+                if len(failures) >= min_failures:
+                    findings.append(
+                        RuleMatch(
+                            rule_id="FAILED_LOGINS_FOLLOWED_BY_SUCCESS",
+                            rule_name="Multiple Failed Logins Followed by Successful Login",
+                            timestamp=ev.timestamp or failures[0].timestamp,
+                            source_ip=ip,
+                            username=ev.username or failures[-1].username,
+                            evidence_refs=[e.event_ref for e in failures] + [ev.event_ref],
+                            severity="critical",
+                            confidence=0.95,
+                            mitre_technique_id="T1078",
+                            mitre_tactic="Initial Access",
+                            description=(
+                                f"Source IP {ip} recorded {len(failures)} failed authentication "
+                                f"attempt(s) followed by a successful authentication ({ev.event_ref})."
+                            ),
+                        )
                     )
-                )
                 failures = []
 
     # 5. Unusual Source IP Activity (web sensitive path probing / multi-port firewall blocks)
@@ -570,9 +596,8 @@ def run_detection_rules(events: list[ParsedEvent]) -> list[RuleMatch]:
         if ev.log_format == "firewall" and ev.outcome == "blocked" and ev.source_ip:
             fw_blocked_by_ip[ev.source_ip].append(ev)
         if ev.log_format == "web_access" and ev.source_ip:
-            if ev.status_code in {401, 403, 404} or any(
-                p in ev.action.lower() for p in _SENSITIVE_WEB_PATHS
-            ):
+            hits_sensitive = any(p in ev.action.lower() for p in _SENSITIVE_WEB_PATHS)
+            if hits_sensitive or (ev.status_code == 404):
                 web_probes_by_ip[ev.source_ip].append(ev)
 
     for ip, evs in fw_blocked_by_ip.items():
@@ -721,6 +746,30 @@ def ingest_and_detect_for_incident(
     """Parse untrusted logs, persist normalized events & detections, and extract indicators."""
     parsed_events, neutralized_count = parse_and_normalize_logs(raw_logs, log_format)
     rule_matches = run_detection_rules(parsed_events)
+    if neutralized_count > 0:
+        injection_refs = [
+            ev.event_ref
+            for ev in parsed_events
+            if "[REDACTED_INJECTION_TOKEN]" in ev.sanitized_message
+        ]
+        rule_matches.append(
+            RuleMatch(
+                rule_id="PROMPT_INJECTION_ATTEMPT",
+                rule_name="Prompt-Injection Attempt Neutralized in Untrusted Logs",
+                timestamp=parsed_events[0].timestamp if parsed_events else None,
+                source_ip=next((e.source_ip for e in parsed_events if e.source_ip), None),
+                username=None,
+                evidence_refs=injection_refs or [parsed_events[0].event_ref],
+                severity="medium",
+                confidence=0.95,
+                mitre_technique_id=None,
+                mitre_tactic=None,
+                description=(
+                    f"Neutralized {neutralized_count} prompt-injection instruction pattern(s) "
+                    "embedded inside untrusted security logs before LLM processing."
+                ),
+            )
+        )
 
     if replace_existing:
         db.execute(

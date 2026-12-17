@@ -17,6 +17,8 @@ class IncidentCreate(BaseModel):
     status: IncidentStatus = Field(default=IncidentStatus.OPEN)
     source: str = Field(..., min_length=2, max_length=128)
     detected_at: datetime | None = Field(default=None)
+    is_demo: bool = Field(default=False)
+    demo_scenario_key: str | None = Field(default=None, max_length=64)
 
     @field_validator("title", "description", "source")
     @classmethod
@@ -41,6 +43,8 @@ class IncidentResponse(BaseModel):
     source: str
     detected_at: datetime
     created_at: datetime
+    is_demo: bool = False
+    demo_scenario_key: str | None = None
 
 
 class IncidentDetailResponse(IncidentResponse):

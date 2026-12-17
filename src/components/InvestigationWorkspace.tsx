@@ -30,6 +30,8 @@ import type {
   InvestigationWorkflow,
   LogFormatType,
   LogIngestResponse,
+  MemoryQualityFeedbackItem,
+  MemoryRelevanceClass,
   NormalizedLogEvent,
   RemediationOutcome,
   RetainIncidentResponse,
@@ -180,6 +182,9 @@ export function InvestigationWorkspace({
   const [valMemoryUseful, setValMemoryUseful] = useState<'yes' | 'no' | 'na'>('na');
   const [valAcceptedCount, setValAcceptedCount] = useState('0');
   const [valDisruptiveApproved, setValDisruptiveApproved] = useState(false);
+  const [valMemoryFeedback, setValMemoryFeedback] = useState<
+    Record<string, {classification: MemoryRelevanceClass; notes: string}>
+  >({});
   const [valRetainMemory, setValRetainMemory] = useState(true);
   const [validating, setValidating] = useState(false);
   const [updatingRemediation, setUpdatingRemediation] = useState(false);
@@ -222,6 +227,16 @@ export function InvestigationWorkspace({
       ),
     );
     setValDisruptiveApproved(wf.disruptive_actions_approved);
+    const fbSeed: Record<string, {classification: MemoryRelevanceClass; notes: string}> = {};
+    for (const match of wf.historical_matches) {
+      const existing = wf.memory_feedback?.find((item) => item.memory_id === match.memory_id);
+      fbSeed[match.memory_id] = {
+        classification:
+          existing?.classification ?? match.analyst_classification ?? 'relevant',
+        notes: existing?.notes ?? match.analyst_feedback_notes ?? '',
+      };
+    }
+    setValMemoryFeedback(fbSeed);
   }, []);
 
   const loadIncidentContext = useCallback(
@@ -396,6 +411,17 @@ export function InvestigationWorkspace({
     setActionError(null);
     setValidationFeedback(null);
     try {
+      const memoryFeedbackPayload: MemoryQualityFeedbackItem[] = workflow.historical_matches.map(
+        (match) => {
+          const entry = valMemoryFeedback[match.memory_id];
+          return {
+            memory_id: match.memory_id,
+            document_id: match.document_id,
+            classification: entry?.classification ?? 'relevant',
+            notes: entry?.notes.trim() || null,
+          };
+        },
+      );
       const res = await validateInvestigation(workflow.id, {
         attack_category: valCategory.trim(),
         root_cause: valRootCause.trim(),
@@ -413,6 +439,7 @@ export function InvestigationWorkspace({
               : null,
         recommendations_accepted_count: Number.parseInt(valAcceptedCount, 10) || 0,
         disruptive_actions_approved: valDisruptiveApproved,
+        memory_feedback: memoryFeedbackPayload,
         retain_in_memory: valRetainMemory,
         overwrite_memory: workflow.analyst_validated,
       });
@@ -866,6 +893,23 @@ export function InvestigationWorkspace({
                     Steps Reused: {workflow.steps_reused_from_history}/
                     {workflow.steps_recommended_count}
                   </span>
+                  {workflow.evidence_validation && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        Evidence Coverage:{' '}
+                        {Math.round(workflow.evidence_validation.traceable_evidence_coverage * 100)}%
+                      </span>
+                    </>
+                  )}
+                  {(workflow.prompt_injection_attempts_count ?? 0) > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-amber-700 font-semibold">
+                        Injections Neutralized: {workflow.prompt_injection_attempts_count}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -1145,6 +1189,11 @@ export function InvestigationWorkspace({
                             {match.document_id && (
                               <span>Doc: {match.document_id}</span>
                             )}
+                            {match.analyst_classification && (
+                              <span className="font-semibold text-blue-700">
+                                Feedback: {match.analyst_classification}
+                              </span>
+                            )}
                           </div>
                           {match.similarity_score !== null && (
                             <span className="font-mono text-xs font-semibold text-emerald-700 tabular-nums">
@@ -1155,12 +1204,34 @@ export function InvestigationWorkspace({
                         <p className="text-sm text-slate-900">
                           {match.historical_summary}
                         </p>
+                        {match.retrieval_reason && (
+                          <p className="text-xs text-slate-600">
+                            <span className="font-semibold text-slate-800">
+                              Why Retrieved:{' '}
+                            </span>
+                            {match.retrieval_reason}
+                          </p>
+                        )}
                         <p className="text-xs text-slate-600">
                           <span className="font-semibold text-slate-800">
                             Relevance to Current Incident:{' '}
                           </span>
                           {match.relevance_explanation}
                         </p>
+                        {match.applicability_assessment && (
+                          <p className="text-xs text-slate-600">
+                            <span className="font-semibold text-slate-800">
+                              Prior Remediation Applicability:{' '}
+                            </span>
+                            {match.applicability_assessment}
+                          </p>
+                        )}
+                        {match.verification_needed && match.verification_needed.length > 0 && (
+                          <p className="text-xs text-amber-800">
+                            <span className="font-semibold">Independent Verification Needed: </span>
+                            {match.verification_needed.join('; ')}
+                          </p>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -1318,6 +1389,26 @@ export function InvestigationWorkspace({
 
                 <div className="space-y-2 text-sm text-slate-700">
                   <p>{workflow.confidence_explanation}</p>
+                  {workflow.evidence_validation && (
+                    <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs space-y-1">
+                      <p className="font-semibold text-slate-900">
+                        Server-Side Evidence Reference Validation:{' '}
+                        {workflow.evidence_validation.validated
+                          ? 'Passed (100% traceable current evidence refs)'
+                          : `${workflow.evidence_validation.flagged_or_demoted_count} unsupported finding(s) demoted to AI hypotheses`}
+                      </p>
+                      {workflow.evidence_validation.rejected_evidence_refs.length > 0 && (
+                        <p className="font-mono text-amber-800">
+                          Rejected Refs: {workflow.evidence_validation.rejected_evidence_refs.join(', ')}
+                        </p>
+                      )}
+                      {workflow.evidence_validation.fabricated_indicators_detected.length > 0 && (
+                        <p className="font-mono text-red-700">
+                          Flagged Unobserved Indicators: {workflow.evidence_validation.fabricated_indicators_detected.join(', ')}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   {workflow.report?.uncertainty_notes &&
                     workflow.report.uncertainty_notes.length > 0 && (
                       <div className="pt-1">
@@ -1581,6 +1672,71 @@ export function InvestigationWorkspace({
                       />
                     </div>
                   </div>
+
+                  {workflow.historical_matches.length > 0 && (
+                    <div className="border border-slate-200 rounded-md p-4 bg-slate-50 space-y-3">
+                      <p className="text-xs font-semibold text-slate-900">
+                        Memory Quality Feedback (Per Recalled Investigation)
+                      </p>
+                      <div className="space-y-2.5">
+                        {workflow.historical_matches.map((match) => {
+                          const currentFb = valMemoryFeedback[match.memory_id] ?? {
+                            classification: 'relevant' as MemoryRelevanceClass,
+                            notes: '',
+                          };
+                          return (
+                            <div
+                              key={`${match.memory_id}-fb`}
+                              className="grid grid-cols-1 md:grid-cols-3 gap-2.5 bg-white border border-slate-200 rounded p-3 items-center"
+                            >
+                              <div className="text-xs">
+                                <p className="font-mono font-semibold text-slate-900">
+                                  {match.document_id ?? shortId(match.memory_id)}
+                                </p>
+                                <p className="text-slate-500 truncate">
+                                  {match.relevance_explanation}
+                                </p>
+                              </div>
+                              <select
+                                aria-label={`Relevance classification for ${match.memory_id}`}
+                                value={currentFb.classification}
+                                onChange={(e) =>
+                                  setValMemoryFeedback((prev) => ({
+                                    ...prev,
+                                    [match.memory_id]: {
+                                      ...currentFb,
+                                      classification: e.target.value as MemoryRelevanceClass,
+                                    },
+                                  }))
+                                }
+                                className="min-h-[36px] px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded text-slate-800"
+                              >
+                                <option value="relevant">Relevant</option>
+                                <option value="partially_relevant">Partially Relevant</option>
+                                <option value="irrelevant">Irrelevant</option>
+                              </select>
+                              <input
+                                type="text"
+                                aria-label={`Feedback notes for ${match.memory_id}`}
+                                value={currentFb.notes}
+                                onChange={(e) =>
+                                  setValMemoryFeedback((prev) => ({
+                                    ...prev,
+                                    [match.memory_id]: {
+                                      ...currentFb,
+                                      notes: e.target.value,
+                                    },
+                                  }))
+                                }
+                                placeholder="Why relevant or not applicable?"
+                                className="min-h-[36px] px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded text-slate-800"
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-6 pt-1">
                     <label className="inline-flex items-center gap-2 text-xs text-slate-800 cursor-pointer">

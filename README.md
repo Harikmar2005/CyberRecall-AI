@@ -15,11 +15,16 @@ AI-powered cybersecurity Incident Response Agent and adaptive SOC platform built
 3. **Hindsight Persistent Memory Workflow (`backend/app/services/hindsight_memory.py`)**
    - Dedicated SOC bank: `cyberrecall-soc`.
    - Queries historical investigations via `arecall()` and `areflect()` during investigation, compares historical root causes & remediations with current evidence, degrades gracefully with explicit warnings if disabled/unavailable, and retains **only analyst-validated** outcomes with deduplication.
-4. **Adaptive Performance & Repeatable Evaluation (`backend/app/services/evaluation_service.py`)**
-   - Persists investigation duration (`duration_ms`), historical matches retrieved, useful match counts, steps recommended vs reused from history, recommendation acceptance, and remediation outcomes in SQLite.
-   - Includes a repeatable 3-case multi-format baseline-vs-memory evaluation benchmark (`POST /api/metrics/evaluations/run`).
-5. **10-Section Investigation Workspace & Performance UI (`src/components/`)**
-   - `InvestigationWorkspace.tsx`: Incident overview & log ingestion, AI summary & explicit memory status banner, indicators & detections, event timeline, historical Hindsight memories, root-cause/remediation comparisons, approval-gated recommendations, evidence vs hypotheses separation, analyst validation & retention controls, and exportable structured JSON report.
+4. **Evidence Reference Validation, Confidence Calibration & Safety (`backend/app/services/evidence_validator.py`)**
+   - Server-side validator ensures every `confirmed_evidence` item traces strictly to current incident/log/detection evidence IDs, rejects fabricated IPs or unsupported usernames, demotes ungrounded statements to `ai_hypotheses`, and calibrates confidence scores with uncertainty notes.
+   - Disruptive containment actions (`block`, `disable`, `isolate`, `firewall`, `revoke`, `rotate`) always enforce `requires_analyst_approval=true` and never auto-execute.
+5. **Adaptive Performance, Accuracy Evaluation & Hackathon Demo (`backend/app/services/evaluation_service.py`, `demo_service.py`)**
+   - Persists investigation duration (`duration_ms`), historical matches retrieved, useful match counts, per-memory analyst feedback (`relevant` / `partially_relevant` / `irrelevant`), steps recommended vs reused from history, recommendation acceptance, and remediation outcomes in SQLite.
+   - Side-by-side single-incident Baseline vs Memory-assisted comparison (`POST /api/metrics/memory-effectiveness/{incident_id}`) and 8-case false-positive / precision / recall / Brier calibration evaluation (`GET /api/metrics/accuracy-evaluation`).
+   - Repeatable two-incident SSH brute-force Hackathon Demo (`HackathonDemoView.tsx`, `/api/demo/*`) with isolated `is_demo` tracking and safe reset.
+6. **Investigation Workspace & Hackathon Demo UI (`src/components/`)**
+   - `InvestigationWorkspace.tsx`: 10-section workflow with evidence validation coverage, prompt-injection telemetry, retrieval reasons, applicability & independent verification checks, per-memory analyst feedback, and exportable JSON report.
+   - `HackathonDemoView.tsx`: Guided 5-step Demo Workspace (First Incident -> Analyst Validation -> Second Incident -> Memory Benefit -> Accuracy & Safety) + Safe Demo Reset.
    - `PerformanceView.tsx`: Real SQLite aggregate metrics, baseline-vs-memory benchmark runner, and Hindsight `reflect` query panel.
 
 ## API Endpoints
@@ -43,13 +48,18 @@ AI-powered cybersecurity Incident Response Agent and adaptive SOC platform built
 - `POST /api/investigations/{investigation_id}/validate` — Record analyst validation (keeping AI hypotheses separate) and optionally retain confirmed outcome in Hindsight.
 - `POST /api/investigations/{investigation_id}/remediation` — Update remediation action and outcome.
 
-### Hindsight Memory & Performance Evaluation
+### Hindsight Memory, Performance Evaluation & Hackathon Demo
 - `GET /api/memory/health` — Probe Hindsight connectivity and bank status.
 - `POST /api/memory/retain` — Retain analyst-validated experience in `cyberrecall-soc`.
 - `POST /api/memory/recall` — Retrieve similar historical investigations.
 - `POST /api/memory/reflect` — Synthesize historical SOC summaries.
 - `GET /api/metrics/investigations` — Aggregate real SQLite investigation duration, reuse, and outcome metrics.
 - `POST /api/metrics/evaluations/run` — Execute repeatable baseline-vs-memory evaluation benchmark.
+- `POST /api/metrics/memory-effectiveness/{incident_id}` — Run controlled side-by-side Baseline vs Memory-assisted comparison on the same incident data.
+- `GET /api/metrics/accuracy-evaluation` — Execute 8-case false-positive, precision/recall, confusion-matrix, and Brier calibration suite.
+- `GET /api/demo/state` — Retrieve repeatable two-incident SSH Hackathon Demo state and scenario specs.
+- `POST /api/demo/incidents/{scenario_key}` — Create unique-ID isolated `incident_a` or `incident_b` and ingest SSH logs.
+- `POST /api/demo/reset` — Safely delete only `is_demo=True` incidents while preserving operational incidents and Hindsight bank `cyberrecall-soc`.
 
 ## Environment Variables
 

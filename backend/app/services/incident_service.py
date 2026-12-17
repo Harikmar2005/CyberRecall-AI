@@ -71,6 +71,8 @@ def create_incident(db: Session, payload: IncidentCreate) -> Incident:
         status=payload.status.value,
         source=payload.source,
         detected_at=detected_at,
+        is_demo=payload.is_demo,
+        demo_scenario_key=payload.demo_scenario_key,
     )
     db.add(incident)
     db.commit()

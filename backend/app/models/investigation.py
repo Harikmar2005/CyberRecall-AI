@@ -132,6 +132,13 @@ class Investigation(Base):
         nullable=False,
         default=False,
     )
+    memory_feedback_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_validation_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    prompt_injection_attempts_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+    )
 
     # Hindsight memory linkage fields
     hindsight_bank_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
