@@ -19,7 +19,20 @@ export interface Investigation {
   status: InvestigationStatus;
   summary: string | null;
   analyst_notes: string | null;
+  attack_category?: string | null;
+  observed_indicators?: string[];
+  investigation_steps?: string[];
+  root_cause?: string | null;
+  confirmed_findings?: string[];
+  ai_hypotheses?: string[];
+  remediation_performed?: string | null;
+  remediation_outcome?: string | null;
+  analyst_validated?: boolean;
+  hindsight_bank_id?: string | null;
+  hindsight_document_id?: string | null;
   hindsight_memory_id: string | null;
+  hindsight_operation_id?: string | null;
+  memory_retained_at?: string | null;
   started_at: string | null;
   completed_at: string | null;
   created_at: string;
@@ -61,9 +74,10 @@ export interface DeleteIncidentResponse {
 }
 
 export interface HindsightReadiness {
-  status: 'not_integrated' | 'configured' | 'connected';
+  status: 'not_integrated' | 'disabled' | 'configured' | 'connected' | 'error';
   enabled: boolean;
   ready_for_integration: boolean;
+  bank_id?: string;
   note: string;
 }
 

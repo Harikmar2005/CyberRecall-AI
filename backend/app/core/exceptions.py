@@ -41,6 +41,42 @@ class ResourceNotFoundError(AppError):
         )
 
 
+class MemoryValidationError(AppError):
+    """Raised when an unvalidated or incomplete investigation is submitted for memory retention."""
+
+    def __init__(self, message: str, *, details: object | None = None) -> None:
+        super().__init__(
+            message=message,
+            status_code=422,
+            code="MEMORY_VALIDATION_ERROR",
+            details=details,
+        )
+
+
+class MemoryServiceDisabledError(AppError):
+    """Raised when Hindsight operations are requested while HINDSIGHT_ENABLED is false."""
+
+    def __init__(self, message: str | None = None) -> None:
+        super().__init__(
+            message=message
+            or "Hindsight persistent memory is disabled. Set HINDSIGHT_ENABLED=true and configure HINDSIGHT_API_URL.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            code="HINDSIGHT_DISABLED",
+        )
+
+
+class MemoryServiceUnavailableError(AppError):
+    """Raised when the Hindsight service cannot be reached or fails after retries."""
+
+    def __init__(self, message: str, *, details: object | None = None) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            code="HINDSIGHT_UNAVAILABLE",
+            details=details,
+        )
+
+
 def _error_payload(code: str, message: str, details: object | None = None) -> dict:
     payload: dict = {"error": {"code": code, "message": message}}
     if details is not None:

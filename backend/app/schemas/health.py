@@ -7,11 +7,12 @@ from pydantic import BaseModel
 
 
 class HindsightReadiness(BaseModel):
-    """Explicit readiness state for the planned Hindsight memory layer."""
+    """Explicit readiness and connectivity state for Hindsight persistent memory."""
 
-    status: Literal["not_integrated", "configured", "connected"]
+    status: Literal["not_integrated", "disabled", "configured", "connected", "error"]
     enabled: bool
     ready_for_integration: bool
+    bank_id: str
     note: str
 
 

@@ -24,10 +24,32 @@ class Settings(BaseSettings):
         alias="CORS_ORIGINS",
     )
 
-    # Hindsight memory placeholders (not yet active in foundation phase)
+    # Hindsight persistent memory configuration (kept strictly server-side)
     hindsight_enabled: bool = Field(default=False, alias="HINDSIGHT_ENABLED")
     hindsight_api_url: str = Field(default="", alias="HINDSIGHT_API_URL")
     hindsight_api_key: str = Field(default="", alias="HINDSIGHT_API_KEY")
+    hindsight_bank_id: str = Field(
+        default="cyberrecall-soc",
+        alias="HINDSIGHT_BANK_ID",
+    )
+    hindsight_timeout_seconds: float = Field(
+        default=30.0,
+        ge=1.0,
+        le=300.0,
+        alias="HINDSIGHT_TIMEOUT_SECONDS",
+    )
+    hindsight_max_attempts: int = Field(
+        default=3,
+        ge=1,
+        le=10,
+        alias="HINDSIGHT_MAX_ATTEMPTS",
+    )
+    hindsight_retry_base_delay_seconds: float = Field(
+        default=0.5,
+        ge=0.0,
+        le=10.0,
+        alias="HINDSIGHT_RETRY_BASE_DELAY_SECONDS",
+    )
 
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),

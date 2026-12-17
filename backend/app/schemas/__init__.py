@@ -9,6 +9,18 @@ from app.schemas.incident import (
     IncidentResponse,
 )
 from app.schemas.investigation import InvestigationCreate, InvestigationResponse
+from app.schemas.memory import (
+    IncidentRecallRequest,
+    MemoryHealthResponse,
+    RecalledMemoryItem,
+    RecallRequest,
+    RecallSimilarResponse,
+    ReflectFactItem,
+    ReflectIncidentsResponse,
+    ReflectRequest,
+    RetainIncidentRequest,
+    RetainIncidentResponse,
+)
 
 __all__ = [
     "DeleteResponse",
@@ -17,7 +29,17 @@ __all__ = [
     "IncidentCreate",
     "IncidentDetailResponse",
     "IncidentListResponse",
+    "IncidentRecallRequest",
     "IncidentResponse",
     "InvestigationCreate",
     "InvestigationResponse",
+    "MemoryHealthResponse",
+    "RecallRequest",
+    "RecallSimilarResponse",
+    "RecalledMemoryItem",
+    "ReflectFactItem",
+    "ReflectIncidentsResponse",
+    "ReflectRequest",
+    "RetainIncidentRequest",
+    "RetainIncidentResponse",
 ]

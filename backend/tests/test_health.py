@@ -11,8 +11,9 @@ def test_health_check_returns_healthy_status(client: TestClient) -> None:
     assert data["status"] == "healthy"
     assert data["database"] == "connected"
     assert data["service"] == "CyberRecall AI"
-    assert data["hindsight_memory"]["status"] == "not_integrated"
-    assert data["hindsight_memory"]["ready_for_integration"] is True
+    assert data["hindsight_memory"]["enabled"] is False
+    assert data["hindsight_memory"]["status"] == "disabled"
+    assert data["hindsight_memory"]["bank_id"] == "cyberrecall-soc"
     assert "timestamp" in data
 
 

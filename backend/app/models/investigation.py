@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -33,8 +33,8 @@ class InvestigationStatus(str, enum.Enum):
 class Investigation(Base):
     """Tracks an investigation workflow linked to a cybersecurity incident.
 
-    Includes `hindsight_memory_id` to support linking episodic and semantic
-    memory records once the Hindsight integration phase is implemented.
+    Stores structured investigation outcomes separately from AI hypotheses
+    and links validated investigations to Hindsight persistent memory records.
     """
 
     __tablename__ = "investigations"
@@ -58,11 +58,47 @@ class Investigation(Base):
     )
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     analyst_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # Structured investigation fields
+    attack_category: Mapped[str | None] = mapped_column(
+        String(128),
+        nullable=True,
+        index=True,
+    )
+    observed_indicators: Mapped[str | None] = mapped_column(Text, nullable=True)
+    investigation_steps: Mapped[str | None] = mapped_column(Text, nullable=True)
+    root_cause: Mapped[str | None] = mapped_column(Text, nullable=True)
+    confirmed_findings: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ai_hypotheses: Mapped[str | None] = mapped_column(Text, nullable=True)
+    remediation_performed: Mapped[str | None] = mapped_column(Text, nullable=True)
+    remediation_outcome: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    analyst_validated: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+    )
+
+    # Hindsight memory linkage fields
+    hindsight_bank_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    hindsight_document_id: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+        index=True,
+    )
     hindsight_memory_id: Mapped[str | None] = mapped_column(
         String(128),
         nullable=True,
         index=True,
     )
+    hindsight_operation_id: Mapped[str | None] = mapped_column(
+        String(128),
+        nullable=True,
+    )
+    memory_retained_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
     started_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
@@ -91,5 +127,5 @@ class Investigation(Base):
     def __repr__(self) -> str:
         return (
             f"Investigation(id={self.id!r}, incident_id={self.incident_id!r}, "
-            f"status={self.status!r})"
+            f"status={self.status!r}, validated={self.analyst_validated!r})"
         )
