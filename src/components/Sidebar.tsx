@@ -1,7 +1,11 @@
-import {Activity, FileSearch, ShieldAlert, X} from 'lucide-react';
+import {Activity, BarChart3, FileSearch, ShieldAlert, X} from 'lucide-react';
 import type {HealthResponse} from '../types/incident';
 
-export type WorkspaceTab = 'incidents' | 'investigations' | 'architecture';
+export type WorkspaceTab =
+  | 'incidents'
+  | 'investigations'
+  | 'performance'
+  | 'architecture';
 
 interface SidebarProps {
   activeTab: WorkspaceTab;
@@ -18,6 +22,7 @@ const NAV_ITEMS: Array<{
 }> = [
   {id: 'incidents', label: 'Incidents', icon: ShieldAlert},
   {id: 'investigations', label: 'Investigations', icon: FileSearch},
+  {id: 'performance', label: 'Performance', icon: BarChart3},
   {id: 'architecture', label: 'System Health', icon: Activity},
 ];
 

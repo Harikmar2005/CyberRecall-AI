@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {Trash2, X} from 'lucide-react';
+import {FileSearch, Trash2, X} from 'lucide-react';
 import {getIncident} from '../api/incidents';
 import type {IncidentDetail} from '../types/incident';
 import {
@@ -11,6 +11,7 @@ import {
 interface IncidentDetailModalProps {
   incidentId: string | null;
   onClose: () => void;
+  onOpenInvestigate: (incidentId: string) => void;
   onRequestDelete: (incident: IncidentDetail) => Promise<void>;
   deleting: boolean;
 }
@@ -18,6 +19,7 @@ interface IncidentDetailModalProps {
 export function IncidentDetailModal({
   incidentId,
   onClose,
+  onOpenInvestigate,
   onRequestDelete,
   deleting,
 }: IncidentDetailModalProps) {
@@ -224,13 +226,28 @@ export function IncidentDetailModal({
             <div />
           )}
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 min-h-[40px] rounded-md border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
-          >
-            Close
-          </button>
+          <div className="flex items-center gap-2">
+            {detail && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenInvestigate(detail.id);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-md bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 whitespace-nowrap shrink-0"
+              >
+                <FileSearch className="h-4 w-4" />
+                <span>Open Investigation Workspace</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 min-h-[40px] rounded-md border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
+            >
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </div>

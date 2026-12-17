@@ -3,7 +3,6 @@ import type {HealthResponse} from '../types/incident';
 import {formatUtcTimestamp} from '../utils/formatters';
 
 interface ArchitectureViewProps {
-  mode: 'investigations' | 'architecture';
   health: HealthResponse | null;
   healthError: string | null;
   loadingHealth: boolean;
@@ -16,56 +15,28 @@ const API_ENDPOINTS = [
   {method: 'POST', path: '/api/incidents', purpose: 'Create and persist a new incident'},
   {method: 'GET', path: '/api/incidents/{incident_id}', purpose: 'Fetch incident details and linked investigations'},
   {method: 'DELETE', path: '/api/incidents/{incident_id}', purpose: 'Delete incident and cascade investigations'},
+  {method: 'POST', path: '/api/logs/incidents/{incident_id}/ingest', purpose: 'Ingest raw logs, normalize events, and run detection rules'},
+  {method: 'GET', path: '/api/logs/incidents/{incident_id}', purpose: 'List normalized events and detection findings for an incident'},
+  {method: 'POST', path: '/api/investigations/incidents/{incident_id}/start', purpose: 'Run AI Investigation Agent with optional Hindsight recall'},
+  {method: 'GET', path: '/api/investigations/{investigation_id}', purpose: 'Retrieve full investigation workflow payload'},
+  {method: 'GET', path: '/api/investigations/{investigation_id}/report', purpose: 'Retrieve structured investigation report'},
+  {method: 'GET', path: '/api/investigations/{investigation_id}/memories', purpose: 'Retrieve recalled Hindsight comparisons for an investigation'},
+  {method: 'POST', path: '/api/investigations/{investigation_id}/validate', purpose: 'Record analyst validation and retain confirmed findings in Hindsight'},
+  {method: 'POST', path: '/api/investigations/{investigation_id}/remediation', purpose: 'Record remediation performed and outcome'},
+  {method: 'GET', path: '/api/memory/health', purpose: 'Check live Hindsight connectivity and bank status'},
+  {method: 'POST', path: '/api/memory/retain', purpose: 'Retain analyst-validated investigation into Hindsight'},
+  {method: 'POST', path: '/api/memory/recall', purpose: 'Query Hindsight for similar historical investigations'},
+  {method: 'POST', path: '/api/memory/reflect', purpose: 'Synthesize historical SOC trends from Hindsight'},
+  {method: 'GET', path: '/api/metrics/investigations', purpose: 'Aggregate real investigation duration and reuse metrics'},
+  {method: 'POST', path: '/api/metrics/evaluations/run', purpose: 'Execute repeatable baseline vs memory evaluation benchmark'},
 ];
 
 export function ArchitectureView({
-  mode,
   health,
   healthError,
   loadingHealth,
   onRefreshHealth,
 }: ArchitectureViewProps) {
-  if (mode === 'investigations') {
-    return (
-      <div className="space-y-6 max-w-4xl">
-        <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
-            Investigations Foundation
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            The relational Investigation schema and Hindsight memory adapter boundary are provisioned in the backend for the upcoming automated triage phase.
-          </p>
-        </div>
-
-        <section className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
-          <h2 className="text-base font-semibold text-slate-900">
-            Prepared Investigation &amp; Memory Boundaries
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-            <div>
-              <p className="text-xs font-semibold text-slate-500">
-                SQLAlchemy Investigation Model
-              </p>
-              <p className="mt-1.5 text-sm text-slate-700 leading-relaxed">
-                Persists investigation status, summary, analyst notes, timestamps, foreign-key link to <span className="font-mono text-xs">incidents.id</span>, and a nullable <span className="font-mono text-xs">hindsight_memory_id</span> reference.
-              </p>
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500">
-                Hindsight Memory Status
-              </p>
-              <p className="mt-1.5 text-sm text-slate-700 leading-relaxed">
-                {health
-                  ? health.hindsight_memory.note
-                  : 'Hindsight memory port is defined in backend/app/services/hindsight_memory.py and intentionally awaiting integration.'}
-              </p>
-            </div>
-          </div>
-        </section>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6 max-w-4xl">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -74,7 +45,7 @@ export function ArchitectureView({
             System Health &amp; API Surface
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Live connectivity check against the Python FastAPI and SQLite persistence layer.
+            Live connectivity check against the Python FastAPI, SQLite persistence, and Hindsight memory services.
           </p>
         </div>
 
@@ -132,9 +103,10 @@ export function ArchitectureView({
             <div>
               <dt className="text-xs font-medium text-slate-500">Hindsight Memory</dt>
               <dd className="mt-1 text-sm font-medium text-slate-800">
-                {health.hindsight_memory.status === 'not_integrated'
-                  ? 'Not integrated (ready)'
-                  : health.hindsight_memory.status}
+                {health.hindsight_memory.status}
+                {health.hindsight_memory.bank_id
+                  ? ` (${health.hindsight_memory.bank_id})`
+                  : ''}
               </dd>
             </div>
             <div className="sm:col-span-2">
@@ -152,7 +124,7 @@ export function ArchitectureView({
       <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200">
           <h2 className="text-base font-semibold text-slate-900">
-            Foundation REST Endpoints
+            Active Backend REST Endpoints
           </h2>
         </div>
         <table className="w-full text-left border-collapse">

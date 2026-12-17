@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   Eye,
+  FileSearch,
   RefreshCw,
   Search,
   ServerCrash,
@@ -34,6 +35,7 @@ interface IncidentListProps {
   onSearchChange: (search: string) => void;
   onRefresh: () => void;
   onSelectIncident: (incidentId: string) => void;
+  onInvestigateIncident: (incidentId: string) => void;
   onDeleteIncident: (incident: Incident) => void;
   onOpenCreate: () => void;
 }
@@ -70,6 +72,7 @@ export function IncidentList({
   onSearchChange,
   onRefresh,
   onSelectIncident,
+  onInvestigateIncident,
   onDeleteIncident,
   onOpenCreate,
 }: IncidentListProps) {
@@ -363,6 +366,16 @@ export function IncidentList({
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="inline-flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => onInvestigateIncident(incident.id)}
+                            aria-label={`Investigate ${incident.title}`}
+                            title="Open AI Investigation Workspace"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded text-xs font-medium text-blue-700 hover:bg-blue-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                          >
+                            <FileSearch className="h-3.5 w-3.5" />
+                            <span>Investigate</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => onSelectIncident(incident.id)}

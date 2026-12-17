@@ -77,6 +77,42 @@ class MemoryServiceUnavailableError(AppError):
         )
 
 
+class LLMConfigurationError(AppError):
+    """Raised when the AI investigation LLM provider or API key is missing or invalid."""
+
+    def __init__(self, message: str, *, details: object | None = None) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            code="LLM_NOT_CONFIGURED",
+            details=details,
+        )
+
+
+class LLMProviderError(AppError):
+    """Raised when the upstream LLM provider fails or returns invalid structured output."""
+
+    def __init__(self, message: str, *, details: object | None = None) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            code="LLM_PROVIDER_ERROR",
+            details=details,
+        )
+
+
+class LogParsingError(AppError):
+    """Raised when uploaded security logs are empty or malformed beyond safe parsing."""
+
+    def __init__(self, message: str, *, details: object | None = None) -> None:
+        super().__init__(
+            message=message,
+            status_code=422,
+            code="INVALID_LOG_INPUT",
+            details=details,
+        )
+
+
 def _error_payload(code: str, message: str, details: object | None = None) -> dict:
     payload: dict = {"error": {"code": code, "message": message}}
     if details is not None:

@@ -1,87 +1,84 @@
 # CyberRecall AI
 
-AI-powered cybersecurity incident response platform built with **React + Vite + Tailwind CSS** on the frontend and **Python FastAPI + SQLAlchemy + SQLite + Hindsight** on the backend.
+AI-powered cybersecurity Incident Response Agent and adaptive SOC platform built with **React + Vite + Tailwind CSS** on the frontend and **Python FastAPI + SQLAlchemy + SQLite + Hindsight** on the backend.
 
-## Project Structure
+## Core Capabilities
 
-```text
-.
-├── backend/                     # Standalone Python FastAPI backend
-│   ├── app/
-│   │   ├── api/
-│   │   │   ├── router.py        # Modular API router (/api)
-│   │   │   └── routes/
-│   │   │       ├── health.py    # GET /api/health
-│   │   │       ├── incidents.py # Incident CRUD endpoints
-│   │   │       └── memory.py    # Hindsight memory health, retain, recall, reflect
-│   │   ├── core/
-│   │   │   ├── config.py        # Environment variable configuration
-│   │   │   ├── exceptions.py    # Custom errors & global JSON handlers
-│   │   │   └── logging.py       # Structured logging setup
-│   │   ├── db/
-│   │   │   ├── base.py          # SQLAlchemy DeclarativeBase
-│   │   │   └── session.py       # SQLite engine, FK pragma, schema sync & sessions
-│   │   ├── models/
-│   │   │   ├── incident.py      # Incident ORM model
-│   │   │   └── investigation.py # Investigation ORM model linked to Hindsight
-│   │   ├── schemas/             # Pydantic request/response schemas
-│   │   ├── services/
-│   │   │   ├── hindsight_memory.py # Genuine hindsight-client SDK integration
-│   │   │   └── incident_service.py # Incident persistence service
-│   │   └── main.py              # FastAPI app factory & lifespan
-│   ├── tests/                   # Mocked unit tests & real Hindsight integration tests
-│   ├── .env.example
-│   ├── pytest.ini
-│   └── requirements.txt
-├── src/                         # React + Vite + Tailwind CSS frontend
-│   ├── api/                     # Typed REST client (no API keys exposed)
-│   ├── components/              # Modular UI components
-│   ├── types/                   # TypeScript domain contracts
-│   ├── utils/                   # Formatting and severity/status helpers
-│   ├── App.tsx
-│   ├── index.css
-│   └── main.tsx
-├── .env.example
-├── index.html
-├── package.json
-└── vite.config.ts
-```
+1. **AI Investigation Agent (`backend/app/services/investigation_agent.py`, `llm_provider.py`)**
+   - Configurable server-side LLM provider and model (`gemini`, `openai`, or `openai_compatible`).
+   - Analyzes incident metadata, extracted indicators (IPs, usernames, ports, hosts, timestamps), normalized log events, deterministic detection rules, and historical Hindsight context.
+   - Separates confirmed current evidence from AI-generated hypotheses, assigns calibrated confidence with explanation, and enforces analyst approval for any disruptive containment action.
+2. **Security Detection & Evidence Correlation Engine (`backend/app/services/detection_engine.py`)**
+   - Parses and normalizes Linux SSH auth logs, Firewall logs, Web access logs, and Windows Security Event logs.
+   - Neutralizes untrusted prompt-injection patterns in uploaded logs before passing evidence to the LLM.
+   - Executes deterministic detection rules (`SSH_BRUTE_FORCE`, `REPEATED_AUTH_FAILURES`, `SUSPICIOUS_LOGIN_PATTERN`, `FAILED_LOGINS_FOLLOWED_BY_SUCCESS`, `UNUSUAL_SOURCE_IP_ACTIVITY`, `TIME_BASED_EVENT_CORRELATION`) with MITRE ATT&CK mapping when directly supported.
+3. **Hindsight Persistent Memory Workflow (`backend/app/services/hindsight_memory.py`)**
+   - Dedicated SOC bank: `cyberrecall-soc`.
+   - Queries historical investigations via `arecall()` and `areflect()` during investigation, compares historical root causes & remediations with current evidence, degrades gracefully with explicit warnings if disabled/unavailable, and retains **only analyst-validated** outcomes with deduplication.
+4. **Adaptive Performance & Repeatable Evaluation (`backend/app/services/evaluation_service.py`)**
+   - Persists investigation duration (`duration_ms`), historical matches retrieved, useful match counts, steps recommended vs reused from history, recommendation acceptance, and remediation outcomes in SQLite.
+   - Includes a repeatable 3-case multi-format baseline-vs-memory evaluation benchmark (`POST /api/metrics/evaluations/run`).
+5. **10-Section Investigation Workspace & Performance UI (`src/components/`)**
+   - `InvestigationWorkspace.tsx`: Incident overview & log ingestion, AI summary & explicit memory status banner, indicators & detections, event timeline, historical Hindsight memories, root-cause/remediation comparisons, approval-gated recommendations, evidence vs hypotheses separation, analyst validation & retention controls, and exportable structured JSON report.
+   - `PerformanceView.tsx`: Real SQLite aggregate metrics, baseline-vs-memory benchmark runner, and Hindsight `reflect` query panel.
 
 ## API Endpoints
 
-### Core Incidents & Health
-- `GET /api/health` — Checks FastAPI service status, SQLite connectivity (`SELECT 1`), and Hindsight memory readiness.
-- `GET /api/incidents` — Lists stored incidents with optional `severity`, `status`, `search`, `limit`, and `offset` query parameters.
-- `POST /api/incidents` — Validates and persists a new incident in SQLite.
-- `GET /api/incidents/{incident_id}` — Returns full incident details and linked `investigations`.
-- `DELETE /api/incidents/{incident_id}` — Deletes an incident and cascade-deletes linked investigations.
+### Incidents & System Health
+- `GET /api/health` — Service health, SQLite connectivity, and Hindsight readiness probe.
+- `GET /api/incidents` — List incidents with optional `severity`, `status`, `search`, `limit`, and `offset`.
+- `POST /api/incidents` — Create and persist a new incident in SQLite.
+- `GET /api/incidents/{incident_id}` — Fetch incident details and linked investigations.
+- `DELETE /api/incidents/{incident_id}` — Delete incident and cascade-delete investigations/logs/detections.
 
-### Hindsight Persistent Memory (`cyberrecall-soc` bank)
-- `GET /api/memory/health` — Probes the configured Hindsight server via `aget_version()` and reports reachability without exposing credentials.
-- `POST /api/memory/retain` — Validates `analyst_validated=true` and non-empty `confirmed_findings`, retains the structured investigation experience in Hindsight (`cyberrecall-soc` bank), prevents duplicate ingestion via deterministic `document_id`, and links the Hindsight record to SQLite (`Investigation`). Unvalidated AI hypotheses are stored separately in SQLite and excluded from confirmed memory.
-- `POST /api/memory/recall` — Retrieves similar historical investigations from Hindsight using attack category, observed indicators, and investigation context.
-- `POST /api/memory/incidents/{incident_id}/recall` — Loads an existing SQLite incident and recalls relevant historical investigations from Hindsight.
-- `POST /api/memory/reflect` — Calls Hindsight `areflect()` to synthesize historical investigation summaries and verified remediation guidance.
+### Security Log Ingestion & Detections
+- `POST /api/logs/incidents/{incident_id}/ingest` — Normalize raw logs, sanitize untrusted content, and run deterministic detection rules.
+- `GET /api/logs/incidents/{incident_id}` — Retrieve stored normalized log events, detections, and extracted indicators.
+
+### AI Investigation Agent Workflow
+- `POST /api/investigations/incidents/{incident_id}/start` — Execute AI investigation workflow (detections + optional Hindsight recall/reflect + configurable LLM analysis).
+- `GET /api/investigations/{investigation_id}` — Retrieve full investigation workflow state.
+- `GET /api/investigations/{investigation_id}/report` — Retrieve structured investigation report.
+- `GET /api/investigations/{investigation_id}/memories` — Retrieve recalled Hindsight comparisons.
+- `POST /api/investigations/{investigation_id}/validate` — Record analyst validation (keeping AI hypotheses separate) and optionally retain confirmed outcome in Hindsight.
+- `POST /api/investigations/{investigation_id}/remediation` — Update remediation action and outcome.
+
+### Hindsight Memory & Performance Evaluation
+- `GET /api/memory/health` — Probe Hindsight connectivity and bank status.
+- `POST /api/memory/retain` — Retain analyst-validated experience in `cyberrecall-soc`.
+- `POST /api/memory/recall` — Retrieve similar historical investigations.
+- `POST /api/memory/reflect` — Synthesize historical SOC summaries.
+- `GET /api/metrics/investigations` — Aggregate real SQLite investigation duration, reuse, and outcome metrics.
+- `POST /api/metrics/evaluations/run` — Execute repeatable baseline-vs-memory evaluation benchmark.
 
 ## Environment Variables
 
 Configure backend environment variables in `backend/.env` (see `backend/.env.example`):
 
 ```env
-HINDSIGHT_ENABLED=true
+# Server-side LLM provider configuration (never exposed to React)
+LLM_PROVIDER=gemini
+LLM_MODEL=gemini-4-hydrogen
+LLM_API_KEY=""
+GEMINI_API_KEY=""
+LLM_BASE_URL=""
+LLM_TIMEOUT_SECONDS=45.0
+LLM_MAX_ATTEMPTS=3
+
+# Hindsight persistent memory configuration
+HINDSIGHT_ENABLED=false
 HINDSIGHT_API_URL="http://localhost:8888"
-HINDSIGHT_API_KEY="your-server-side-hindsight-api-key"
+HINDSIGHT_API_KEY=""
 HINDSIGHT_BANK_ID="cyberrecall-soc"
 HINDSIGHT_TIMEOUT_SECONDS=30.0
 HINDSIGHT_MAX_ATTEMPTS=3
-HINDSIGHT_RETRY_BASE_DELAY_SECONDS=0.5
 ```
 
-`HINDSIGHT_API_KEY` is strictly server-side and is never exposed to the React frontend or returned in API responses.
+All API keys (`LLM_API_KEY`, `GEMINI_API_KEY`, `HINDSIGHT_API_KEY`) are strictly server-side and are never exposed to the React frontend or returned in API responses.
 
 ## Setup & Running Independently
 
-### 1. Backend (FastAPI + SQLite + Hindsight Client)
+### 1. Backend (FastAPI + SQLite + Hindsight + AI Agent)
 
 ```bash
 cd backend
@@ -94,11 +91,11 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Run mocked unit & API tests (no external Hindsight server required):
+Run automated unit & API tests (mocked LLM HTTP transport & mocked Hindsight client):
 
 ```bash
 cd backend
-pytest -v -m "not integration"
+.venv/bin/python3 -m pytest -c pytest.ini -v -m "not integration"
 ```
 
 Run real Hindsight integration tests against a running Hindsight server:
@@ -109,7 +106,7 @@ RUN_HINDSIGHT_INTEGRATION_TESTS=true \
 HINDSIGHT_ENABLED=true \
 HINDSIGHT_API_URL="http://localhost:8888" \
 HINDSIGHT_BANK_ID="cyberrecall-soc" \
-pytest -v -m integration
+.venv/bin/python3 -m pytest -c pytest.ini -v -m integration
 ```
 
 ### 2. Frontend (React + Vite + Tailwind CSS)
@@ -121,10 +118,11 @@ npm install
 npm run dev
 ```
 
-The Vite dev server runs on port `3000` and proxies `/api/*` requests to `http://127.0.0.1:8000` by default.
+The Vite dev server runs on port `3000` and proxies `/api/*` requests to `http://127.0.0.1:8000`.
 
-Build for production:
+Type-check and build for production:
 
 ```bash
+npm run lint
 npm run build
 ```

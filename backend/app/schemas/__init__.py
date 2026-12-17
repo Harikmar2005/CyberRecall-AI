@@ -1,5 +1,27 @@
 """Pydantic request and response schemas."""
 
+from app.schemas.agent import (
+    AttributedFinding,
+    EvaluationCaseResult,
+    EvaluationRunResponse,
+    HistoricalComparisonItem,
+    InvestigationMetricsResponse,
+    InvestigationRecommendation,
+    InvestigationValidationRequest,
+    InvestigationWorkflowResponse,
+    RemediationOutcomeRequest,
+    StartInvestigationRequest,
+    StructuredInvestigationReport,
+    TimelineEventItem,
+)
+from app.schemas.detection import (
+    DetectionFindingResponse,
+    ExtractedIndicators,
+    LogIngestRequest,
+    LogIngestResponse,
+    MitreAttackMapping,
+    NormalizedLogEventResponse,
+)
 from app.schemas.health import HealthResponse, HindsightReadiness
 from app.schemas.incident import (
     DeleteResponse,
@@ -23,23 +45,41 @@ from app.schemas.memory import (
 )
 
 __all__ = [
+    "AttributedFinding",
     "DeleteResponse",
+    "DetectionFindingResponse",
+    "EvaluationCaseResult",
+    "EvaluationRunResponse",
+    "ExtractedIndicators",
     "HealthResponse",
     "HindsightReadiness",
+    "HistoricalComparisonItem",
     "IncidentCreate",
     "IncidentDetailResponse",
     "IncidentListResponse",
     "IncidentRecallRequest",
     "IncidentResponse",
     "InvestigationCreate",
+    "InvestigationMetricsResponse",
+    "InvestigationRecommendation",
     "InvestigationResponse",
+    "InvestigationValidationRequest",
+    "InvestigationWorkflowResponse",
+    "LogIngestRequest",
+    "LogIngestResponse",
     "MemoryHealthResponse",
+    "MitreAttackMapping",
+    "NormalizedLogEventResponse",
     "RecallRequest",
     "RecallSimilarResponse",
     "RecalledMemoryItem",
     "ReflectFactItem",
     "ReflectIncidentsResponse",
     "ReflectRequest",
+    "RemediationOutcomeRequest",
     "RetainIncidentRequest",
     "RetainIncidentResponse",
+    "StartInvestigationRequest",
+    "StructuredInvestigationReport",
+    "TimelineEventItem",
 ]

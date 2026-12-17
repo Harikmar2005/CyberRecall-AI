@@ -11,6 +11,8 @@ import {CreateIncidentModal} from './components/CreateIncidentModal';
 import {Header} from './components/Header';
 import {IncidentDetailModal} from './components/IncidentDetailModal';
 import {IncidentList} from './components/IncidentList';
+import {InvestigationWorkspace} from './components/InvestigationWorkspace';
+import {PerformanceView} from './components/PerformanceView';
 import {Sidebar, type WorkspaceTab} from './components/Sidebar';
 import type {
   HealthResponse,
@@ -48,6 +50,9 @@ export default function App() {
   const [createError, setCreateError] = useState<string | null>(null);
 
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(
+    null,
+  );
+  const [workspaceIncidentId, setWorkspaceIncidentId] = useState<string | null>(
     null,
   );
   const [deleting, setDeleting] = useState(false);
@@ -108,8 +113,9 @@ export default function App() {
     setCreating(true);
     setCreateError(null);
     try {
-      await createIncident(payload);
+      const created = await createIncident(payload);
       setCreateOpen(false);
+      setWorkspaceIncidentId(created.id);
       await Promise.all([loadIncidents(), loadHealth()]);
     } catch (err) {
       setCreateError(
@@ -125,6 +131,9 @@ export default function App() {
     try {
       await deleteIncident(incident.id);
       setSelectedIncidentId(null);
+      if (workspaceIncidentId === incident.id) {
+        setWorkspaceIncidentId(null);
+      }
       await loadIncidents();
     } finally {
       setDeleting(false);
@@ -138,6 +147,9 @@ export default function App() {
     setDeleting(true);
     try {
       await deleteIncident(pendingDeleteTarget.id);
+      if (workspaceIncidentId === pendingDeleteTarget.id) {
+        setWorkspaceIncidentId(null);
+      }
       setPendingDeleteTarget(null);
       await loadIncidents();
     } catch (err) {
@@ -148,6 +160,11 @@ export default function App() {
     } finally {
       setDeleting(false);
     }
+  }
+
+  function handleOpenInvestigationWorkspace(incidentId: string) {
+    setWorkspaceIncidentId(incidentId);
+    setActiveTab('investigations');
   }
 
   return (
@@ -190,15 +207,30 @@ export default function App() {
                 void loadHealth();
               }}
               onSelectIncident={(id) => setSelectedIncidentId(id)}
+              onInvestigateIncident={handleOpenInvestigationWorkspace}
               onDeleteIncident={(incident) => setPendingDeleteTarget(incident)}
               onOpenCreate={() => {
                 setCreateError(null);
                 setCreateOpen(true);
               }}
             />
+          ) : activeTab === 'investigations' ? (
+            <InvestigationWorkspace
+              incidents={incidents}
+              selectedIncidentId={workspaceIncidentId}
+              onSelectIncidentId={setWorkspaceIncidentId}
+              onOpenCreateIncident={() => {
+                setCreateError(null);
+                setCreateOpen(true);
+              }}
+              onIncidentUpdated={() => {
+                void loadIncidents();
+              }}
+            />
+          ) : activeTab === 'performance' ? (
+            <PerformanceView />
           ) : (
             <ArchitectureView
-              mode={activeTab}
               health={health}
               healthError={healthError}
               loadingHealth={loadingHealth}
@@ -219,6 +251,7 @@ export default function App() {
       <IncidentDetailModal
         incidentId={selectedIncidentId}
         onClose={() => setSelectedIncidentId(null)}
+        onOpenInvestigate={handleOpenInvestigationWorkspace}
         onRequestDelete={handleDeleteFromDetail}
         deleting={deleting}
       />

@@ -57,6 +57,27 @@ def _sync_sqlite_investigation_columns() -> None:
         "remediation_performed": "TEXT",
         "remediation_outcome": "VARCHAR(64)",
         "analyst_validated": "BOOLEAN NOT NULL DEFAULT 0",
+        "used_historical_memory": "BOOLEAN NOT NULL DEFAULT 0",
+        "memory_status": "VARCHAR(32)",
+        "memory_warning": "TEXT",
+        "confidence_level": "VARCHAR(32)",
+        "confidence_score": "FLOAT",
+        "confidence_explanation": "TEXT",
+        "historical_matches_json": "TEXT",
+        "recommendations_json": "TEXT",
+        "event_timeline_json": "TEXT",
+        "detections_json": "TEXT",
+        "report_json": "TEXT",
+        "llm_provider": "VARCHAR(64)",
+        "llm_model": "VARCHAR(128)",
+        "duration_ms": "INTEGER",
+        "historical_memories_retrieved": "INTEGER NOT NULL DEFAULT 0",
+        "useful_historical_matches": "INTEGER NOT NULL DEFAULT 0",
+        "steps_recommended_count": "INTEGER NOT NULL DEFAULT 0",
+        "steps_reused_from_history": "INTEGER NOT NULL DEFAULT 0",
+        "historical_recommendations_useful": "BOOLEAN",
+        "recommendations_accepted_count": "INTEGER",
+        "disruptive_actions_approved": "BOOLEAN NOT NULL DEFAULT 0",
         "hindsight_bank_id": "VARCHAR(128)",
         "hindsight_document_id": "VARCHAR(255)",
         "hindsight_operation_id": "VARCHAR(128)",
@@ -79,6 +100,7 @@ def init_db() -> None:
     """Create database tables if they do not exist and sync schema additions."""
     import app.models.incident  # noqa: F401
     import app.models.investigation  # noqa: F401
+    import app.models.log_event  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
     _sync_sqlite_investigation_columns()

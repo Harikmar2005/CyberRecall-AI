@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -33,8 +33,8 @@ class InvestigationStatus(str, enum.Enum):
 class Investigation(Base):
     """Tracks an investigation workflow linked to a cybersecurity incident.
 
-    Stores structured investigation outcomes separately from AI hypotheses
-    and links validated investigations to Hindsight persistent memory records.
+    Stores AI investigation reports, separated analyst-confirmed findings vs
+    AI-generated hypotheses, Hindsight memory links, and measurable acceleration metrics.
     """
 
     __tablename__ = "investigations"
@@ -73,6 +73,61 @@ class Investigation(Base):
     remediation_performed: Mapped[str | None] = mapped_column(Text, nullable=True)
     remediation_outcome: Mapped[str | None] = mapped_column(String(64), nullable=True)
     analyst_validated: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+    )
+
+    # AI Agent & Adaptive Memory Report fields
+    used_historical_memory: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+    )
+    memory_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    memory_warning: Mapped[str | None] = mapped_column(Text, nullable=True)
+    confidence_level: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    confidence_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    confidence_explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    historical_matches_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    recommendations_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    event_timeline_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    detections_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    report_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    llm_provider: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    llm_model: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+    # Investigation Acceleration & Evaluation Metrics
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    historical_memories_retrieved: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+    )
+    useful_historical_matches: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+    )
+    steps_recommended_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+    )
+    steps_reused_from_history: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+    )
+    historical_recommendations_useful: Mapped[bool | None] = mapped_column(
+        Boolean,
+        nullable=True,
+    )
+    recommendations_accepted_count: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+    disruptive_actions_approved: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,
         default=False,

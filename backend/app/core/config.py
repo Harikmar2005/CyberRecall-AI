@@ -51,6 +51,31 @@ class Settings(BaseSettings):
         alias="HINDSIGHT_RETRY_BASE_DELAY_SECONDS",
     )
 
+    # Configurable LLM provider for the AI Investigation Agent (server-side only)
+    llm_provider: str = Field(default="gemini", alias="LLM_PROVIDER")
+    llm_model: str = Field(default="gemini-4-hydrogen", alias="LLM_MODEL")
+    llm_api_key: str = Field(default="", alias="LLM_API_KEY")
+    gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
+    llm_base_url: str = Field(default="", alias="LLM_BASE_URL")
+    llm_timeout_seconds: float = Field(
+        default=45.0,
+        ge=2.0,
+        le=300.0,
+        alias="LLM_TIMEOUT_SECONDS",
+    )
+    llm_max_attempts: int = Field(
+        default=3,
+        ge=1,
+        le=10,
+        alias="LLM_MAX_ATTEMPTS",
+    )
+    llm_retry_base_delay_seconds: float = Field(
+        default=0.75,
+        ge=0.0,
+        le=10.0,
+        alias="LLM_RETRY_BASE_DELAY_SECONDS",
+    )
+
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),
         env_file_encoding="utf-8",
@@ -66,6 +91,15 @@ class Settings(BaseSettings):
             for origin in self.cors_origins_raw.split(",")
             if origin.strip()
         ]
+
+    @property
+    def effective_llm_api_key(self) -> str:
+        """Resolve provider API key while keeping credentials strictly server-side."""
+        if self.llm_api_key.strip():
+            return self.llm_api_key.strip()
+        if self.llm_provider.strip().lower() == "gemini" and self.gemini_api_key.strip():
+            return self.gemini_api_key.strip()
+        return ""
 
 
 @lru_cache
