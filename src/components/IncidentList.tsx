@@ -7,6 +7,7 @@ import {
   ServerCrash,
   Trash2,
 } from 'lucide-react';
+import {API_BASE_URL, ApiClientError, getApiTargetLabel} from '../api/client';
 import type {
   HealthResponse,
   Incident,
@@ -25,8 +26,10 @@ interface IncidentListProps {
   total: number;
   loading: boolean;
   error: string | null;
+  apiError?: ApiClientError | null;
   isNetworkError: boolean;
   health: HealthResponse | null;
+  healthApiError?: ApiClientError | null;
   severityFilter: IncidentSeverity | 'all';
   statusFilter: IncidentStatus | 'all';
   searchQuery: string;
@@ -62,8 +65,10 @@ export function IncidentList({
   total,
   loading,
   error,
+  apiError,
   isNetworkError,
   health,
+  healthApiError,
   severityFilter,
   statusFilter,
   searchQuery,
@@ -82,6 +87,32 @@ export function IncidentList({
   const highSeverityCount = incidents.filter(
     (item) => item.severity === 'critical' || item.severity === 'high',
   ).length;
+  const activeDiagnostic = apiError ?? healthApiError ?? null;
+  const healthCategory = healthApiError?.category;
+
+  const databaseStateLabel =
+    health?.database === 'connected'
+      ? 'SQLite Connected'
+      : health?.database === 'error'
+        ? 'Database Error'
+        : healthCategory === 'http_401'
+          ? 'HTTP 401 Auth Required'
+          : healthCategory === 'cors_error'
+            ? 'CORS Blocked'
+            : healthCategory === 'backend_5xx'
+              ? 'Backend 5xx Error'
+              : 'Backend Unreachable';
+
+  const databaseStateClass =
+    health?.database === 'connected'
+      ? 'text-emerald-700'
+      : health?.database === 'error' ||
+          healthCategory === 'cors_error' ||
+          healthCategory === 'backend_5xx'
+        ? 'text-red-700'
+        : healthCategory === 'http_401'
+          ? 'text-amber-700'
+          : 'text-slate-600';
 
   return (
     <div className="space-y-6">
@@ -123,20 +154,8 @@ export function IncidentList({
         </div>
         <div className="p-4">
           <p className="text-xs font-medium text-slate-500">Database State</p>
-          <p
-            className={`mt-1.5 text-sm font-semibold ${
-              health?.database === 'connected'
-                ? 'text-emerald-700'
-                : health?.database === 'error'
-                  ? 'text-red-700'
-                  : 'text-slate-600'
-            }`}
-          >
-            {health?.database === 'connected'
-              ? 'SQLite Connected'
-              : health?.database === 'error'
-                ? 'Database Error'
-                : 'Backend Unreachable'}
+          <p className={`mt-1.5 text-sm font-semibold ${databaseStateClass}`}>
+            {databaseStateLabel}
           </p>
         </div>
       </section>
@@ -226,21 +245,71 @@ export function IncidentList({
               )}
             </div>
             <h2 className="mt-3 text-base font-semibold text-slate-900">
-              {isNetworkError
-                ? 'FastAPI Backend Offline'
-                : 'Unable to Load Incidents'}
+              {activeDiagnostic?.diagnosticTitle ??
+                (isNetworkError
+                  ? 'FastAPI Backend Offline'
+                  : 'Unable to Load Incidents')}
             </h2>
-            <p className="mt-1 text-sm text-slate-600 max-w-lg mx-auto">
+            <p className="mt-1 text-sm text-slate-600 max-w-xl mx-auto">
               {error}
             </p>
-            {isNetworkError && (
-              <div className="mt-4 mx-auto max-w-md rounded-md bg-slate-50 border border-slate-200 px-4 py-3 text-left">
-                <p className="text-xs font-medium text-slate-700">
-                  Start the backend service independently:
-                </p>
-                <code className="mt-1 block font-mono text-xs text-slate-900">
-                  cd backend &amp;&amp; uvicorn app.main:app --reload --port 8000
-                </code>
+            {(activeDiagnostic || isNetworkError) && (
+              <div className="mt-4 mx-auto max-w-xl rounded-md bg-slate-50 border border-slate-200 px-4 py-3 text-left space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-slate-700">
+                    Connection Diagnostic
+                  </span>
+                  {activeDiagnostic && (
+                    <span className="font-mono text-slate-600">
+                      {activeDiagnostic.code}
+                      {activeDiagnostic.status > 0
+                        ? ` (HTTP ${activeDiagnostic.status})`
+                        : ''}
+                    </span>
+                  )}
+                </div>
+                <dl className="space-y-1 text-xs text-slate-600">
+                  <div>
+                    <dt className="inline font-medium text-slate-700">API Target: </dt>
+                    <dd className="inline font-mono text-slate-900 break-all">
+                      {getApiTargetLabel()}
+                    </dd>
+                  </div>
+                  {activeDiagnostic?.requestUrl && (
+                    <div>
+                      <dt className="inline font-medium text-slate-700">Request URL: </dt>
+                      <dd className="inline font-mono text-slate-900 break-all">
+                        {activeDiagnostic.requestUrl}
+                      </dd>
+                    </div>
+                  )}
+                  {activeDiagnostic?.responseSnippet && (
+                    <div>
+                      <dt className="inline font-medium text-slate-700">Response Body: </dt>
+                      <dd className="inline font-mono text-red-700 break-all">
+                        {activeDiagnostic.responseSnippet}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                {activeDiagnostic?.diagnosticHint && (
+                  <p className="text-xs text-slate-700 pt-1 border-t border-slate-200">
+                    {activeDiagnostic.diagnosticHint}
+                  </p>
+                )}
+                {!API_BASE_URL &&
+                  (!activeDiagnostic ||
+                    activeDiagnostic.category === 'network_error' ||
+                    activeDiagnostic.category === 'backend_5xx') && (
+                    <div className="pt-1">
+                      <p className="text-xs font-medium text-slate-700">
+                        Local development backend command:
+                      </p>
+                      <code className="mt-1 block font-mono text-xs text-slate-900">
+                        cd backend &amp;&amp; uvicorn app.main:app --reload --port 8000
+                      </code>
+                    </div>
+                  )}
               </div>
             )}
             <div className="mt-5">

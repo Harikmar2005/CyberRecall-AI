@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useState, type FormEvent} from 'react';
 import {Activity, Play, RefreshCw} from 'lucide-react';
+import {ApiClientError} from '../api/client';
 import {
   fetchInvestigationMetrics,
   fetchMemoryHealth,
@@ -42,6 +43,7 @@ export function PerformanceView() {
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<ApiClientError | null>(null);
 
   const [evalResult, setEvalResult] = useState<EvaluationRunResponse | null>(null);
   const [runningEval, setRunningEval] = useState(false);
@@ -58,6 +60,7 @@ export function PerformanceView() {
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setApiError(null);
     try {
       const [metricsData, memData] = await Promise.all([
         fetchInvestigationMetrics(),
@@ -66,6 +69,7 @@ export function PerformanceView() {
       setMetrics(metricsData);
       setMemoryHealth(memData);
     } catch (err) {
+      setApiError(err instanceof ApiClientError ? err : null);
       setError(
         err instanceof Error
           ? err.message
@@ -144,8 +148,14 @@ export function PerformanceView() {
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-          {error}
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 space-y-1">
+          <p className="font-semibold">
+            {apiError?.diagnosticTitle ?? 'Connection Error'}
+          </p>
+          <p>{error}</p>
+          {apiError?.diagnosticHint && (
+            <p className="text-xs text-red-700">{apiError.diagnosticHint}</p>
+          )}
         </div>
       )}
 

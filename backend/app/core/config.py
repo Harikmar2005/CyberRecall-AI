@@ -20,8 +20,19 @@ class Settings(BaseSettings):
         alias="DATABASE_URL",
     )
     cors_origins_raw: str = Field(
-        default="http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173",
+        default=(
+            "http://localhost:3000,"
+            "http://127.0.0.1:3000,"
+            "http://localhost:5173,"
+            "http://127.0.0.1:5173,"
+            "https://ais-dev-gd7sq7atv2pr7nhluzmusc-389722754987.asia-southeast1.run.app,"
+            "https://ais-pre-gd7sq7atv2pr7nhluzmusc-389722754987.asia-southeast1.run.app"
+        ),
         alias="CORS_ORIGINS",
+    )
+    cors_origin_regex: str = Field(
+        default=r"^https://ais-(dev|pre)-[a-z0-9-]+\.[a-z0-9-]+\.run\.app$",
+        alias="CORS_ORIGIN_REGEX",
     )
 
     # Hindsight persistent memory configuration (kept strictly server-side)
@@ -91,6 +102,12 @@ class Settings(BaseSettings):
             for origin in self.cors_origins_raw.split(",")
             if origin.strip()
         ]
+
+    @property
+    def effective_cors_origin_regex(self) -> str | None:
+        """Return optional CORS regex pattern when configured."""
+        pattern = self.cors_origin_regex.strip()
+        return pattern or None
 
     @property
     def effective_llm_api_key(self) -> str:

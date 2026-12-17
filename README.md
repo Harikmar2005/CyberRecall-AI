@@ -30,7 +30,8 @@ AI-powered cybersecurity Incident Response Agent and adaptive SOC platform built
 ## API Endpoints
 
 ### Incidents & System Health
-- `GET /api/health` — Service health, SQLite connectivity, and Hindsight readiness probe.
+- `GET /health` — Root service health, SQLite connectivity, and Hindsight readiness probe.
+- `GET /api/health` — API-prefixed service health, SQLite connectivity, and Hindsight readiness probe.
 - `GET /api/incidents` — List incidents with optional `severity`, `status`, `search`, `limit`, and `offset`.
 - `POST /api/incidents` — Create and persist a new incident in SQLite.
 - `GET /api/incidents/{incident_id}` — Fetch incident details and linked investigations.
@@ -128,7 +129,7 @@ npm install
 npm run dev
 ```
 
-The Vite dev server runs on port `3000` and proxies `/api/*` requests to `http://127.0.0.1:8000`.
+The Vite dev server runs on port `3000` and proxies `/api/*` requests to `http://127.0.0.1:8000` (configurable via `VITE_DEV_PROXY_TARGET`).
 
 Type-check and build for production:
 
@@ -136,3 +137,17 @@ Type-check and build for production:
 npm run lint
 npm run build
 ```
+
+### 3. Google AI Studio & Separate Cloud Run Backend Deployment
+
+In the Google AI Studio preview runtime, port `8000` is reserved by AI Studio's internal `control-plane-api` (`{"error":"Unauthorized: Missing Authorization header"}`), and the deployed frontend (`ais-dev-...run.app` / `ais-pre-...run.app`) only hosts the frontend. To connect the deployed frontend to a live FastAPI backend:
+
+1. **Deploy the FastAPI backend (`backend/`) as a public Cloud Run service (`--allow-unauthenticated`)**:
+   - Set server-side secrets on the backend service only (`GEMINI_API_KEY` or `LLM_API_KEY`, `HINDSIGHT_API_KEY`, `HINDSIGHT_ENABLED`, `HINDSIGHT_API_URL`, `HINDSIGHT_BANK_ID=cyberrecall-soc`).
+   - Configure `CORS_ORIGINS` to include your deployed frontend origin(s) (`https://ais-dev-...run.app`, `https://ais-pre-...run.app`) and localhost origins.
+2. **Configure the frontend `VITE_API_BASE_URL`**:
+   - Set `VITE_API_BASE_URL="https://<your-public-fastapi-service>.run.app"` before building (`npm run build`) or in the AI Studio environment so production browser calls target FastAPI directly instead of relative `/api/*`.
+3. **Verify live endpoints**:
+   - `GET https://<your-public-fastapi-service>.run.app/health` -> HTTP `200`
+   - `GET https://<your-public-fastapi-service>.run.app/api/incidents` -> HTTP `200`
+   - `GET https://<your-public-fastapi-service>.run.app/api/memory/health` -> HTTP `200`

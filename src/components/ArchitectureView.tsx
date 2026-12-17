@@ -1,16 +1,19 @@
 import {RefreshCw} from 'lucide-react';
+import {type ApiClientError, getApiTargetLabel} from '../api/client';
 import type {HealthResponse} from '../types/incident';
 import {formatUtcTimestamp} from '../utils/formatters';
 
 interface ArchitectureViewProps {
   health: HealthResponse | null;
   healthError: string | null;
+  healthApiError?: ApiClientError | null;
   loadingHealth: boolean;
   onRefreshHealth: () => void;
 }
 
 const API_ENDPOINTS = [
-  {method: 'GET', path: '/api/health', purpose: 'Service, SQLite, and Hindsight readiness probe'},
+  {method: 'GET', path: '/health', purpose: 'Root service, SQLite, and Hindsight readiness probe'},
+  {method: 'GET', path: '/api/health', purpose: 'API-prefixed service, SQLite, and Hindsight readiness probe'},
   {method: 'GET', path: '/api/incidents', purpose: 'List incidents with optional filters'},
   {method: 'POST', path: '/api/incidents', purpose: 'Create and persist a new incident'},
   {method: 'GET', path: '/api/incidents/{incident_id}', purpose: 'Fetch incident details and linked investigations'},
@@ -39,6 +42,7 @@ const API_ENDPOINTS = [
 export function ArchitectureView({
   health,
   healthError,
+  healthApiError,
   loadingHealth,
   onRefreshHealth,
 }: ArchitectureViewProps) {
@@ -70,8 +74,37 @@ export function ArchitectureView({
       <section className="bg-white border border-slate-200 rounded-lg p-6">
         {healthError ? (
           <div className="text-sm text-red-700 space-y-2">
-            <p className="font-semibold">Backend Health Check Failed</p>
+            <p className="font-semibold">
+              {healthApiError?.diagnosticTitle ?? 'Backend Health Check Failed'}
+            </p>
             <p className="text-slate-600">{healthError}</p>
+            <dl className="pt-2 text-xs text-slate-600 space-y-1 border-t border-slate-200">
+              <div>
+                <dt className="inline font-medium text-slate-700">API Target: </dt>
+                <dd className="inline font-mono text-slate-900 break-all">
+                  {getApiTargetLabel()}
+                </dd>
+              </div>
+              {healthApiError?.requestUrl && (
+                <div>
+                  <dt className="inline font-medium text-slate-700">Request URL: </dt>
+                  <dd className="inline font-mono text-slate-900 break-all">
+                    {healthApiError.requestUrl}
+                  </dd>
+                </div>
+              )}
+              {healthApiError?.responseSnippet && (
+                <div>
+                  <dt className="inline font-medium text-slate-700">Response Body: </dt>
+                  <dd className="inline font-mono text-red-700 break-all">
+                    {healthApiError.responseSnippet}
+                  </dd>
+                </div>
+              )}
+            </dl>
+            {healthApiError?.diagnosticHint && (
+              <p className="text-xs text-slate-700">{healthApiError.diagnosticHint}</p>
+            )}
           </div>
         ) : health ? (
           <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

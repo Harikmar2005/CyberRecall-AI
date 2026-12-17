@@ -30,12 +30,14 @@ export default function App() {
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
+  const [healthApiError, setHealthApiError] = useState<ApiClientError | null>(null);
   const [loadingHealth, setLoadingHealth] = useState(false);
 
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [totalIncidents, setTotalIncidents] = useState(0);
   const [loadingIncidents, setLoadingIncidents] = useState(true);
   const [incidentsError, setIncidentsError] = useState<string | null>(null);
+  const [incidentsApiError, setIncidentsApiError] = useState<ApiClientError | null>(null);
   const [isNetworkError, setIsNetworkError] = useState(false);
 
   const [severityFilter, setSeverityFilter] = useState<
@@ -63,11 +65,13 @@ export default function App() {
   const loadHealth = useCallback(async () => {
     setLoadingHealth(true);
     setHealthError(null);
+    setHealthApiError(null);
     try {
       const data = await fetchHealth();
       setHealth(data);
     } catch (err) {
       setHealth(null);
+      setHealthApiError(err instanceof ApiClientError ? err : null);
       setHealthError(
         err instanceof Error ? err.message : 'Health check failed.',
       );
@@ -79,6 +83,7 @@ export default function App() {
   const loadIncidents = useCallback(async () => {
     setLoadingIncidents(true);
     setIncidentsError(null);
+    setIncidentsApiError(null);
     setIsNetworkError(false);
     try {
       const data = await listIncidents({
@@ -90,6 +95,7 @@ export default function App() {
       setTotalIncidents(data.total);
     } catch (err) {
       if (err instanceof ApiClientError) {
+        setIncidentsApiError(err);
         setIncidentsError(err.message);
         setIsNetworkError(err.isNetworkError);
       } else {
@@ -195,8 +201,10 @@ export default function App() {
               total={totalIncidents}
               loading={loadingIncidents}
               error={incidentsError}
+              apiError={incidentsApiError}
               isNetworkError={isNetworkError}
               health={health}
+              healthApiError={healthApiError}
               severityFilter={severityFilter}
               statusFilter={statusFilter}
               searchQuery={searchQuery}
@@ -243,6 +251,7 @@ export default function App() {
             <ArchitectureView
               health={health}
               healthError={healthError}
+              healthApiError={healthApiError}
               loadingHealth={loadingHealth}
               onRefreshHealth={() => void loadHealth()}
             />
