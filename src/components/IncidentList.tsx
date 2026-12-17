@@ -115,12 +115,12 @@ export function IncidentList({
           : 'text-slate-600';
 
   return (
-    <div className="space-y-6">
+    <div className="w-full space-y-5">
       <div className="flex flex-col gap-1">
         <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
           Security Incidents
         </h1>
-        <p className="text-sm text-slate-600 max-w-2xl">
+        <p className="text-sm text-slate-600 max-w-3xl">
           Track, inspect, and manage active security events persisted in SQLite via the FastAPI service.
         </p>
       </div>
@@ -165,8 +165,8 @@ export function IncidentList({
         aria-label="Filter incidents"
         className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white border border-slate-200 rounded-lg p-3"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
-          <div className="relative flex-1 max-w-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
+          <div className="relative flex-1 min-w-[200px] sm:max-w-md lg:max-w-lg">
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="search"
@@ -402,7 +402,7 @@ export function IncidentList({
                       onClick={() => onSelectIncident(incident.id)}
                       className="hover:bg-slate-50 transition-colors cursor-pointer"
                     >
-                      <td className="py-2.5 pl-5 pr-3 max-w-md">
+                      <td className="py-2.5 pl-5 pr-3 max-w-[240px] sm:max-w-sm md:max-w-md lg:max-w-lg xl:max-w-2xl">
                         <div className="font-medium text-slate-900 truncate">
                           {incident.title}
                         </div>

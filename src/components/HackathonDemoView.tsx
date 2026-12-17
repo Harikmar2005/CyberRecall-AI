@@ -408,7 +408,7 @@ export function HackathonDemoView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="w-full space-y-5">
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">

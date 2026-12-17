@@ -21,7 +21,7 @@ export function Header({
   onOpenMobileMenu,
 }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between gap-8 bg-white border-b border-slate-200 px-6 py-3.5">
+    <header className="sticky top-0 z-20 flex items-center justify-between gap-4 sm:gap-8 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-3.5">
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"

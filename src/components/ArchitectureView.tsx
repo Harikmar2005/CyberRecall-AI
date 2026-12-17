@@ -47,7 +47,7 @@ export function ArchitectureView({
   onRefreshHealth,
 }: ArchitectureViewProps) {
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="w-full space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
@@ -165,36 +165,38 @@ export function ArchitectureView({
             Active Backend REST Endpoints
           </h2>
         </div>
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-              <th scope="col" className="py-2.5 pl-6 pr-3">
-                Method
-              </th>
-              <th scope="col" className="py-2.5 px-3">
-                Path
-              </th>
-              <th scope="col" className="py-2.5 pl-3 pr-6">
-                Description
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200 text-sm">
-            {API_ENDPOINTS.map((endpoint) => (
-              <tr key={`${endpoint.method}-${endpoint.path}`}>
-                <td className="py-2.5 pl-6 pr-3 font-mono text-xs font-semibold text-slate-900">
-                  {endpoint.method}
-                </td>
-                <td className="py-2.5 px-3 font-mono text-xs text-slate-700">
-                  {endpoint.path}
-                </td>
-                <td className="py-2.5 pl-3 pr-6 text-slate-600">
-                  {endpoint.purpose}
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                <th scope="col" className="py-2.5 pl-6 pr-3 whitespace-nowrap">
+                  Method
+                </th>
+                <th scope="col" className="py-2.5 px-3">
+                  Path
+                </th>
+                <th scope="col" className="py-2.5 pl-3 pr-6">
+                  Description
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-slate-200 text-sm">
+              {API_ENDPOINTS.map((endpoint) => (
+                <tr key={`${endpoint.method}-${endpoint.path}`}>
+                  <td className="py-2.5 pl-6 pr-3 font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
+                    {endpoint.method}
+                  </td>
+                  <td className="py-2.5 px-3 font-mono text-xs text-slate-700 break-all sm:break-normal">
+                    {endpoint.path}
+                  </td>
+                  <td className="py-2.5 pl-3 pr-6 text-slate-600">
+                    {endpoint.purpose}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   );

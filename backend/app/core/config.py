@@ -30,8 +30,8 @@ class Settings(BaseSettings):
         ),
         alias="CORS_ORIGINS",
     )
-    cors_origin_regex: str = Field(
-        default=r"^https://ais-(dev|pre)-[a-z0-9-]+\.[a-z0-9-]+\.run\.app$",
+    cors_origin_regex: str | None = Field(
+        default=r"^https://ais-(dev|pre)-[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)?\.run\.app$",
         alias="CORS_ORIGIN_REGEX",
     )
 
@@ -106,6 +106,8 @@ class Settings(BaseSettings):
     @property
     def effective_cors_origin_regex(self) -> str | None:
         """Return optional CORS regex pattern when configured."""
+        if self.cors_origin_regex is None:
+            return None
         pattern = self.cors_origin_regex.strip()
         return pattern or None
 

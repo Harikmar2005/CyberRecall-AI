@@ -552,21 +552,23 @@ export function InvestigationWorkspace({
 
   if (incidents.length === 0) {
     return (
-      <div className="bg-white border border-slate-200 rounded-lg p-10 text-center max-w-2xl">
-        <h1 className="font-display text-xl font-semibold text-slate-900">
-          AI Investigation Workspace
-        </h1>
-        <p className="mt-2 text-sm text-slate-600">
-          No security incidents exist in SQLite yet. Create an incident first to upload logs, run the AI Investigation Agent, and recall Hindsight memories.
-        </p>
-        <div className="mt-5">
-          <button
-            type="button"
-            onClick={onOpenCreateIncident}
-            className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-md bg-slate-900 text-white text-sm font-medium hover:bg-slate-800"
-          >
-            <span>Log First Incident</span>
-          </button>
+      <div className="w-full bg-white border border-slate-200 rounded-lg p-8 sm:p-10 text-center">
+        <div className="max-w-2xl mx-auto">
+          <h1 className="font-display text-xl font-semibold text-slate-900">
+            AI Investigation Workspace
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">
+            No security incidents exist in SQLite yet. Create an incident first to upload logs, run the AI Investigation Agent, and recall Hindsight memories.
+          </p>
+          <div className="mt-5">
+            <button
+              type="button"
+              onClick={onOpenCreateIncident}
+              className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-md bg-slate-900 text-white text-sm font-medium hover:bg-slate-800"
+            >
+              <span>Log First Incident</span>
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -575,9 +577,9 @@ export function InvestigationWorkspace({
   const memBanner = memoryStatusSummary(workflow?.memory_status);
 
   return (
-    <div className="space-y-6">
+    <div className="w-full space-y-5">
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
             AI Investigation Workspace
           </h1>
@@ -586,7 +588,7 @@ export function InvestigationWorkspace({
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
           <label
             htmlFor="workspace-incident-select"
             className="text-xs font-medium text-slate-500 whitespace-nowrap"
@@ -597,7 +599,7 @@ export function InvestigationWorkspace({
             id="workspace-incident-select"
             value={effectiveIncidentId ?? ''}
             onChange={(e) => onSelectIncidentId(e.target.value)}
-            className="min-h-[40px] max-w-md px-3 py-2 text-sm bg-white border border-slate-200 rounded-md text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            className="min-h-[40px] w-full sm:w-auto sm:min-w-[300px] lg:min-w-[380px] max-w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
           >
             {incidents.map((inc) => (
               <option key={inc.id} value={inc.id}>
@@ -749,15 +751,15 @@ export function InvestigationWorkspace({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="lg:col-span-2 space-y-2">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+              <div className="lg:col-span-8 min-w-0 flex flex-col justify-between space-y-2.5">
                 <textarea
-                  rows={5}
+                  rows={7}
                   value={rawLogs}
                   onChange={(e) => setRawLogs(e.target.value)}
                   placeholder="Paste Linux sshd auth logs, firewall logs, web access logs, or Windows Security Event JSON lines (optional if logs were already ingested)..."
                   aria-label="Raw security logs"
-                  className="w-full p-3 font-mono text-xs bg-slate-50 border border-slate-200 rounded-md text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full min-h-[168px] flex-1 p-3 font-mono text-xs bg-slate-50 border border-slate-200 rounded-md text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-3">
@@ -797,7 +799,7 @@ export function InvestigationWorkspace({
                 </div>
               </div>
 
-              <div className="space-y-3 bg-slate-50 border border-slate-200 rounded-md p-4 flex flex-col justify-between">
+              <div className="lg:col-span-4 min-w-0 space-y-3 bg-slate-50 border border-slate-200 rounded-md p-4 flex flex-col justify-between">
                 <div className="space-y-3">
                   <div>
                     <label
@@ -1067,7 +1069,7 @@ export function InvestigationWorkspace({
                           </div>
                         </div>
                         <p className="text-sm text-slate-700">{det.description}</p>
-                        <p className="font-mono text-xs text-slate-500">
+                        <p className="font-mono text-xs text-slate-500 break-words">
                           Evidence Refs: {det.evidence_refs.join(', ')}
                         </p>
                       </div>
@@ -1132,7 +1134,7 @@ export function InvestigationWorkspace({
                         <td className="py-2.5 px-3 font-mono text-slate-800 whitespace-nowrap">
                           {item.actor ?? '--'}
                         </td>
-                        <td className="py-2.5 px-3 text-slate-800 max-w-md break-words">
+                        <td className="py-2.5 px-3 text-slate-800 min-w-[240px] break-words">
                           {item.summary}
                         </td>
                         <td
@@ -1424,8 +1426,8 @@ export function InvestigationWorkspace({
                     )}
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
-                  <div className="space-y-2">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2 border-t border-slate-200">
+                  <div className="min-w-0 space-y-2">
                     <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
                       <ShieldCheck className="h-4 w-4 text-emerald-700" />
                       <span>Observed Evidence (Current Logs &amp; Incident)</span>
@@ -1446,7 +1448,7 @@ export function InvestigationWorkspace({
                     </ul>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="min-w-0 space-y-2">
                     <h3 className="text-sm font-semibold text-amber-800 flex items-center gap-1.5">
                       <ShieldAlert className="h-4 w-4 text-amber-700" />
                       <span>AI Hypotheses (Unvalidated — Never Retained Directly)</span>
