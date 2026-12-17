@@ -1,0 +1,6 @@
+{
+  "name": "CyberRecall AI",
+  "description": "AI-powered cybersecurity incident response platform foundation with React, FastAPI, SQLite, and Hindsight-ready memory architecture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
